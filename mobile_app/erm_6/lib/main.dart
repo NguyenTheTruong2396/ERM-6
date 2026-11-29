@@ -5,6 +5,7 @@ import 'features/auth/screens/role_selection_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  WidgetsBinding.instance.addObserver(_DeepLinkGuard());
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -12,6 +13,17 @@ void main() {
     ),
   );
   runApp(const Erm6App());
+}
+
+class _DeepLinkGuard with WidgetsBindingObserver {
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
+    final uri = routeInformation.uri;
+    if (uri.scheme == 'erm6' || uri.path == '/oauth') {
+      return true;
+    }
+    return false;
+  }
 }
 
 class Erm6App extends StatelessWidget {
