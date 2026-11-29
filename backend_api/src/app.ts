@@ -26,6 +26,10 @@ app.use('/api/ai', aiRoutes);
 import speechaiRoutes from "./modules/speech-ai/speech_ai.route"
 app.use('/api/speech_ai', speechaiRoutes);
 
+// lesson_program
+import lessonProgramRoutes from "./modules/lesson_program/lesson_program.route";
+app.use('/api/lesson_program', lessonProgramRoutes);
+
 // Handle 404 Not Found for undefined routes
 app.use((req: Request, res: Response) => {
   res.status(404).json({
