@@ -22,19 +22,30 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
   const loadProfile = (): TeacherProfileData => {
     try {
+      // Đọc thông tin user vừa đăng nhập từ Backend nếu có
+      const authUserStr = localStorage.getItem('user');
+      if (authUserStr) {
+        const authUser = JSON.parse(authUserStr);
+        return {
+          name: authUser.fullName || 'Giáo viên',
+          email: authUser.email || 'giaovien@erm6.edu.vn',
+          avatarUrl: authUser.avatarUrl || '',
+        };
+      }
+
       const raw = localStorage.getItem('erm6_teacher_profile');
       if (raw) {
         const parsed = JSON.parse(raw);
         return {
-          name: parsed.name || 'Thầy A',
-          email: parsed.email || 'a@gmail.com',
+          name: parsed.name || 'Giáo viên',
+          email: parsed.email || 'giaovien@erm6.edu.vn',
           avatarUrl: parsed.avatarUrl || '',
         };
       }
     } catch {
       // ignore
     }
-    return { name: 'Thầy A', email: 'a@gmail.com', avatarUrl: '' };
+    return { name: 'Giáo viên Tiếng Anh 6', email: 'giaovien@erm6.edu.vn', avatarUrl: '' };
   };
 
   const [teacherProfile, setTeacherProfile] = useState<TeacherProfileData>(loadProfile);
@@ -48,6 +59,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
   }, []);
 
   const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('roleId');
     navigate('/login');
   };
 
