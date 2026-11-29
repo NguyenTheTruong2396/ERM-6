@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/user_service.dart';
 
 class ParentEditProfileScreen extends StatefulWidget {
   final String initialFullName;
-  final String initialEmail;
   final String initialRelation;
   final String phoneNumber;
+  final String? avatarUrl;
 
   const ParentEditProfileScreen({
     super.key,
     required this.initialFullName,
-    required this.initialEmail,
     required this.initialRelation,
     required this.phoneNumber,
+    this.avatarUrl,
   });
 
   @override
@@ -26,9 +27,8 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
-  late final TextEditingController _emailController;
 
-  final List _relationOptions = const [
+  final List<String> _relationOptions = const [
     'Cha',
     'Mẹ',
     'Ông',
@@ -39,13 +39,12 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
   ];
 
   late String _selectedRelation;
+  bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.initialFullName);
-    _emailController = TextEditingController(text: widget.initialEmail);
-
     if (_relationOptions.contains(widget.initialRelation)) {
       _selectedRelation = widget.initialRelation;
     } else {
@@ -56,18 +55,39 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _emailController.dispose();
     super.dispose();
   }
 
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
 
-    Navigator.pop(context, {
-      'fullName': _nameController.text.trim(),
-      'email': _emailController.text.trim(),
-      'relation': _selectedRelation,
-    });
+    final newName = _nameController.text.trim();
+    setState(() => _isSaving = true);
+
+    final res = await UserService.updateMyProfile(fullName: newName);
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
+    if (res['success'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cập nhật thông tin phụ huynh thành công!'),
+          backgroundColor: Color(0xFF047857),
+        ),
+      );
+      Navigator.pop(context, {
+        'fullName': newName,
+        'relation': _selectedRelation,
+      });
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res['message']?.toString() ?? 'Cập nhật thất bại!'),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    }
   }
 
   @override
@@ -96,31 +116,28 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
-                  child: Stack(
-                    children: [
-                      Container(
-                        width: 84,
-                        height: 84,
-                        decoration: BoxDecoration(
-                          color: _primaryBlue.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: _primaryBlue.withValues(alpha: 0.2), width: 1.5),
+                  child: Container(
+                    width: 84,
+                    height: 84,
+                    decoration: BoxDecoration(
+                      color: _primaryBlue.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: _primaryBlue.withValues(alpha: 0.2), width: 1.5),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(22),
+                      child: (widget.avatarUrl != null && widget.avatarUrl!.isNotEmpty)
+                          ? Image.network(
+                        widget.avatarUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.family_restroom_rounded,
+                          color: _primaryBlue,
+                          size: 42,
                         ),
-                        child: const Icon(Icons.family_restroom_rounded, color: _primaryBlue, size: 42),
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: const BoxDecoration(
-                            color: _primaryBlue,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 14),
-                        ),
-                      ),
-                    ],
+                      )
+                          : const Icon(Icons.family_restroom_rounded, color: _primaryBlue, size: 42),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -162,35 +179,14 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Số điện thoại dùng để định danh liên kết với học sinh tại trường.',
+                        'Số điện thoại dùng để đăng nhập OTP và định danh phụ huynh, không thể tự thay đổi.',
                         style: TextStyle(fontSize: 11.5, color: _textSecondary),
-                      ),
-                      const SizedBox(height: 16),
-
-                      _buildLabel('Email liên hệ'),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: _inputDecoration(
-                          hint: 'Nhập địa chỉ email...',
-                          icon: Icons.email_outlined,
-                        ),
-                        validator: (val) {
-                          if (val == null || val.trim().isEmpty) {
-                            return 'Vui lòng nhập email';
-                          }
-                          if (!val.contains('@')) {
-                            return 'Email không hợp lệ';
-                          }
-                          return null;
-                        },
                       ),
                       const SizedBox(height: 16),
 
                       _buildLabel('Mối quan hệ với học sinh'),
                       const SizedBox(height: 8),
-                      DropdownButtonFormField(
+                      DropdownButtonFormField<String>(
                         value: _selectedRelation,
                         icon: const Icon(Icons.keyboard_arrow_down_rounded, color: _textSecondary),
                         dropdownColor: Colors.white,
@@ -199,9 +195,8 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
                           hint: 'Chọn mối quan hệ...',
                           icon: Icons.family_restroom_rounded,
                         ),
-                        items: _relationOptions.map((item) {
-                          final label = item.toString();
-                          return DropdownMenuItem(
+                        items: _relationOptions.map((label) {
+                          return DropdownMenuItem<String>(
                             value: label,
                             child: Text(
                               label,
@@ -215,7 +210,7 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
                         }).toList(),
                         onChanged: (val) {
                           if (val != null) {
-                            setState(() => _selectedRelation = val.toString());
+                            setState(() => _selectedRelation = val);
                           }
                         },
                       ),
@@ -241,9 +236,10 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
                     ],
                   ),
                   child: ElevatedButton(
-                    onPressed: _handleSave,
+                    onPressed: _isSaving ? null : _handleSave,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.transparent,
+                      disabledBackgroundColor: Colors.transparent,
                       shadowColor: Colors.transparent,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -251,7 +247,13 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: const Text(
+                    child: _isSaving
+                        ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                    )
+                        : const Text(
                       'LƯU THAY ĐỔI',
                       style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 0.5),
                     ),
