@@ -99,7 +99,7 @@ export const AuthService = {
   },
 
   // 2. Login with Email & Password
-  async loginWithEmail(dto: LoginEmailDTO): Promise<AuthResponseDTO> {
+  async loginWithEmail(dto: LoginEmailDTO & { loginType?: 'school' | 'personal' }): Promise<AuthResponseDTO> {
     const rawPassword = dto.password || dto.passwordhash;
     if (!rawPassword) {
       throw new Error('Please enter your password!');
@@ -112,6 +112,24 @@ export const AuthService = {
 
     const isMatch = await bcrypt.compare(rawPassword, user.password_hash);
     if (!isMatch) throw new Error('Incorrect email or password!');
+
+    // Kiểm tra phân luồng Học sinh trường học vs Tài khoản cá nhân (nếu client gửi loginType)
+    const loginType = dto.loginType;
+    if (loginType === 'school' || loginType === 'personal') {
+      if (user.role_id !== 3) {
+        throw new Error('This account is not a student account!');
+      }
+
+      const hasClassroom = user.classroom_id !== null && user.classroom_id !== undefined;
+
+      if (loginType === 'personal' && hasClassroom) {
+        throw new Error('Đây là tài khoản học sinh tại trường. Vui lòng đăng nhập ở mục Học sinh trường học!');
+      }
+
+      if (loginType === 'school' && !hasClassroom) {
+        throw new Error('Đây là tài khoản cá nhân tự do. Vui lòng đăng nhập ở mục Tài khoản cá nhân!');
+      }
+    }
 
     return { user: toUserResponseDTO(user), token: signToken(user) };
   },
@@ -179,6 +197,14 @@ export const AuthService = {
 
     const validOtp = await AuthModel.findLatestActiveOtp(cleanPhone, 'PARENT_LOGIN');
     if (!validOtp) {
+      throw new Error('INVALID_OR_EXPIRED_OTP');
+    }
+
+    if (validOtp.otp_code !== cleanOtp) {
+      await AuthModel.incrementOtpAttempts(validOtp.id);
+      if ((validOtp.attempts ?? 0) + 1 >= 5) {
+        await AuthModel.markOtpAsUsed(validOtp.id);
+      }
       throw new Error('INVALID_OR_EXPIRED_OTP');
     }
 
