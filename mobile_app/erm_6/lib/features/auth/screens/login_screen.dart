@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/models/user_role.dart';
+import '../../../core/services/auth_service.dart';
+import '../../../core/widgets/app_toast.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 import '../../parent/screens/parent_main_screen.dart';
@@ -35,6 +37,8 @@ class _LoginScreenState extends State<LoginScreen> {
   int _resendSeconds = 0;
   Timer? _timer;
 
+  bool _isLoading = false;
+
   @override
   void dispose() {
     _gmailController.dispose();
@@ -58,55 +62,163 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  void _handleSendOtp() {
+  /// Phụ huynh: Gọi API gửi OTP về SĐT
+  Future<void> _handleSendOtp() async {
     final phone = _phoneController.text.trim();
     if (phone.length < 9) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng nhập số điện thoại hợp lệ')),
-      );
+      AppToast.show(context, 'Vui lòng nhập số điện thoại hợp lệ', type: ToastType.warning);
       return;
     }
-    setState(() => _otpSent = true);
-    _startResendCountdown();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Đã gửi mã OTP đến số $phone')),
-    );
+
+    setState(() => _isLoading = true);
+    final res = await AuthService.sendParentOtp(phoneNumber: phone);
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (res['success'] == true) {
+      setState(() => _otpSent = true);
+      _startResendCountdown();
+      AppToast.show(context, res['message'] ?? 'Đã gửi mã OTP đến số $phone', type: ToastType.success);
+    } else {
+      AppToast.show(context, res['message'] ?? 'Gửi OTP thất bại', type: ToastType.error);
+    }
   }
 
-  void _handleLogin() {
+  /// Xử lý đăng nhập thật cho cả Phụ huynh và Học sinh (Tại trường / Cá nhân)
+  Future<void> _handleLogin() async {
+    if (_isLoading) return;
+
+    // 1. Luồng Phụ huynh (SĐT + OTP)
     if (widget.initialRole == UserRole.parent) {
       if (!_otpSent) {
-        _handleSendOtp();
+        await _handleSendOtp();
         return;
       }
-      if (_otpController.text.trim().length < 4) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Vui lòng nhập đầy đủ mã OTP')),
+      final otp = _otpController.text.trim();
+      if (otp.length < 4) {
+        AppToast.show(context, 'Vui lòng nhập đầy đủ mã OTP', type: ToastType.warning);
+        return;
+      }
+
+      setState(() => _isLoading = true);
+      final res = await AuthService.verifyParentOtp(
+        phoneNumber: _phoneController.text.trim(),
+        otp: otp,
+      );
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+
+      if (res['success'] == true) {
+        AppToast.show(context, 'Đăng nhập phụ huynh thành công!', type: ToastType.success);
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const ParentMainScreen()),
+              (route) => false,
+        );
+      } else {
+        AppToast.show(context, res['message'] ?? 'Mã OTP không chính xác', type: ToastType.error);
+      }
+      return;
+    }
+
+    // 2. Luồng Học sinh tại trường & Học sinh cá nhân (Email + Mật khẩu)
+    if (!_formKey.currentState!.validate()) return;
+    final loginType = widget.initialRole == UserRole.studentSchool ? 'school' : 'personal';
+
+    setState(() => _isLoading = true);
+    final res = await AuthService.loginWithEmail(
+      email: _gmailController.text.trim(),
+      password: _passwordController.text,
+      loginType: loginType,
+    );
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (res['success'] == true) {
+      final payload = res['data'] is Map<String, dynamic> ? res['data'] : {};
+      final user = payload['user'] is Map<String, dynamic> ? payload['user'] : {};
+      final fullName = (user['fullName'] ?? user['fullname'] ?? user['full_name'] ?? 'Học sinh').toString();
+
+      // Kiểm tra role và classroomId từ Backend trả về
+      final roleId = int.tryParse((user['roleId'] ?? user['role_id'] ?? '3').toString()) ?? 3;
+      if (roleId != 3) {
+        await AuthService.logout();
+        if (!mounted) return;
+        AppToast.show(context, 'Tài khoản này không phải tài khoản Học sinh.', type: ToastType.error);
+        return;
+      }
+
+      final classroomId = user['classroomId'] ?? user['classroom_id'];
+      final isSchoolInDb = classroomId != null;
+
+      // 1. Chọn mục "Tài khoản cá nhân" nhưng tài khoản lại thuộc lớp học tại trường -> Chặn
+      if (widget.initialRole == UserRole.studentPersonal && isSchoolInDb) {
+        await AuthService.logout();
+        if (!mounted) return;
+        AppToast.show(
+          context,
+          'Đây là tài khoản học sinh tại trường. Vui lòng chọn mục "Học sinh trường học" để đăng nhập.',
+          type: ToastType.warning,
         );
         return;
       }
+
+      // 2. Chọn mục "Học sinh trường học" nhưng tài khoản là tự do (chưa có lớp) -> Chặn
+      if (widget.initialRole == UserRole.studentSchool && !isSchoolInDb) {
+        await AuthService.logout();
+        if (!mounted) return;
+        AppToast.show(
+          context,
+          'Đây là tài khoản cá nhân. Vui lòng chọn mục "Tài khoản cá nhân" để đăng nhập.',
+          type: ToastType.warning,
+        );
+        return;
+      }
+
+      AppToast.show(context, 'Chào mừng $fullName!', type: ToastType.success);
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (_) => const ParentMainScreen()),
+        MaterialPageRoute(
+          builder: (_) => StudentMainScreen(
+            studentName: fullName,
+            isSchoolStudent: isSchoolInDb,
+          ),
+        ),
             (route) => false,
       );
-      return;
+    } else {
+      AppToast.show(context, res['message'] ?? 'Sai tài khoản hoặc mật khẩu', type: ToastType.error);
     }
+  }
 
+  /// Xử lý đăng nhập bằng Google cho Học sinh cá nhân
+  Future<void> _handleGoogleLogin() async {
+    if (_isLoading) return;
+    setState(() => _isLoading = true);
 
-    //if (!_formKey.currentState!.validate()) return;
+    final res = await AuthService.loginWithGoogle();
+    if (!mounted) return;
+    setState(() => _isLoading = false);
 
-    final isSchool = widget.initialRole == UserRole.studentSchool;
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (_) => StudentMainScreen(
-          studentName: 'Nguyễn Văn A',
-          isSchoolStudent: isSchool,
+    if (res['success'] == true) {
+      final payload = res['data'] is Map<String, dynamic> ? res['data'] : {};
+      final user = payload['user'] is Map<String, dynamic> ? payload['user'] : {};
+      final fullName = (user['fullName'] ?? user['fullname'] ?? user['full_name'] ?? 'Học sinh').toString();
+
+      AppToast.show(context, 'Chào mừng $fullName!', type: ToastType.success);
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => StudentMainScreen(
+            studentName: fullName,
+            isSchoolStudent: false,
+          ),
         ),
-      ),
-          (route) => false,
-    );
+            (route) => false,
+      );
+    } else {
+      AppToast.show(context, res['message'] ?? 'Đăng nhập Google thất bại', type: ToastType.error);
+    }
   }
 
   IconData get _roleIcon {
@@ -144,7 +256,6 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Logo ERM-6 + Nhãn vai trò
                 Center(
                   child: Column(
                     children: [
@@ -206,7 +317,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 28),
 
-                // RENDER FORM THEO TỪNG VAI TRÒ
                 if (isParent)
                   _buildParentOtpForm()
                 else
@@ -214,7 +324,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 22),
 
-                // Nút hành động chính
+                // Nút hành động chính (có vòng xoay loading khi gọi API)
                 Container(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
@@ -232,9 +342,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
                   ),
                   child: ElevatedButton(
-                    onPressed: _handleLogin,
+                    onPressed: _isLoading ? null : _handleLogin,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.transparent,
+                      disabledBackgroundColor: Colors.transparent,
                       shadowColor: Colors.transparent,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -242,7 +353,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: Text(
+                    child: _isLoading
+                        ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                    )
+                        : Text(
                       isParent
                           ? (_otpSent ? 'XÁC NHẬN ĐĂNG NHẬP' : 'NHẬN MÃ OTP')
                           : 'ĐĂNG NHẬP',
@@ -255,7 +372,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
 
-                // Chỉ Cá nhân mới có Đăng nhập Google 4 màu & Đăng ký ngay
                 if (isPersonal) ...[
                   const SizedBox(height: 22),
                   Row(
@@ -279,11 +395,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 20),
 
                   OutlinedButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Đang mở đăng nhập Google...')),
-                      );
-                    },
+                    onPressed: _isLoading ? null : _handleGoogleLogin,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _textPrimary,
                       side: const BorderSide(color: Color(0xFFE2E8F0), width: 1.5),
@@ -345,18 +457,13 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// Form 1: Dùng chung cho Học sinh & Cá nhân (Nhập Gmail + Mật khẩu + Quên mật khẩu)
   Widget _buildGmailPasswordForm() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text(
           'Gmail',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: _textPrimary,
-          ),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
         ),
         const SizedBox(height: 8),
         TextFormField(
@@ -367,12 +474,8 @@ class _LoginScreenState extends State<LoginScreen> {
             icon: Icons.email_outlined,
           ),
           validator: (val) {
-            if (val == null || val.trim().isEmpty) {
-              return 'Vui lòng nhập Gmail';
-            }
-            if (!val.contains('@')) {
-              return 'Địa chỉ Gmail không hợp lệ';
-            }
+            if (val == null || val.trim().isEmpty) return 'Vui lòng nhập Gmail';
+            if (!val.contains('@')) return 'Địa chỉ Gmail không hợp lệ';
             return null;
           },
         ),
@@ -380,11 +483,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
         const Text(
           'Mật khẩu',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: _textPrimary,
-          ),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
         ),
         const SizedBox(height: 8),
         TextFormField(
@@ -406,7 +505,6 @@ class _LoginScreenState extends State<LoginScreen> {
           (val == null || val.length < 6) ? 'Mật khẩu tối thiểu 6 ký tự' : null,
         ),
 
-        // Chuyển sang trang Quên mật khẩu riêng
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
@@ -433,18 +531,13 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// Form 2: Dành riêng cho Phụ huynh (Nhập SĐT -> Nhận & nhập mã OTP)
   Widget _buildParentOtpForm() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text(
           'Số điện thoại',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: _textPrimary,
-          ),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
         ),
         const SizedBox(height: 8),
         TextFormField(
@@ -483,11 +576,7 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               const Text(
                 'Mã xác thực OTP (6 số)',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: _textPrimary,
-                ),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
               ),
               GestureDetector(
                 onTap: _resendSeconds == 0 ? _handleSendOtp : null,
@@ -553,17 +642,13 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// Widget vẽ Logo chữ G 4 màu chuẩn của Google
 class _GoogleLogo extends StatelessWidget {
   final double size;
   const _GoogleLogo({this.size = 20});
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size(size, size),
-      painter: _GoogleLogoPainter(),
-    );
+    return CustomPaint(size: Size(size, size), painter: _GoogleLogoPainter());
   }
 }
 
@@ -585,19 +670,12 @@ class _GoogleLogoPainter extends CustomPainter {
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.butt;
 
-    // 1. Đỏ (trên cùng)
     paint.color = const Color(0xFFEA4335);
     canvas.drawArc(rect, -2.4, 1.75, false, paint);
-
-    // 2. Vàng (bên trái)
     paint.color = const Color(0xFFFBBC05);
     canvas.drawArc(rect, 2.35, 1.55, false, paint);
-
-    // 3. Xanh lá (dưới cùng)
     paint.color = const Color(0xFF34A853);
     canvas.drawArc(rect, 0.78, 1.6, false, paint);
-
-    // 4. Xanh dương (bên phải + thanh ngang chữ G)
     paint.color = const Color(0xFF4285F4);
     canvas.drawArc(rect, -0.05, 0.88, false, paint);
 

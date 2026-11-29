@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/models/user_role.dart';
+import '../../../core/services/auth_service.dart';
+import '../../../core/widgets/app_toast.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -20,10 +23,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _gmailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _otpController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _agreedToTerms = true;
+  bool _isLoading = false;
+
+  // Trạng thái bước nhập OTP trực tiếp trên giao diện
+  bool _otpSent = false;
+  int _resendSeconds = 0;
+  Timer? _timer;
 
   @override
   void dispose() {
@@ -31,36 +41,116 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _gmailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _otpController.dispose();
+    _timer?.cancel();
     super.dispose();
   }
 
-  void _handleRegister() {
+  void _startResendCountdown() {
+    _timer?.cancel();
+    setState(() => _resendSeconds = 60);
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_resendSeconds <= 1) {
+        timer.cancel();
+        if (mounted) setState(() => _resendSeconds = 0);
+      } else {
+        if (mounted) setState(() => _resendSeconds--);
+      }
+    });
+  }
+
+  /// Bước 1: Gửi thông tin đăng ký để nhận mã OTP qua Gmail
+  Future<void> _handleSendRegisterOtp() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     if (!_agreedToTerms) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng đồng ý với điều khoản sử dụng của ERM-6'),
-        ),
+      AppToast.show(
+        context,
+        'Vui lòng đồng ý với điều khoản sử dụng của ERM-6',
+        type: ToastType.warning,
       );
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Tạo tài khoản thành công! Vui lòng đăng nhập.'),
-        backgroundColor: Color(0xFF059669),
-      ),
+    final email = _gmailController.text.trim();
+    setState(() => _isLoading = true);
+
+    final res = await AuthService.register(
+      fullName: _fullNameController.text.trim(),
+      email: email,
+      password: _passwordController.text,
     );
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const LoginScreen(
-          initialRole: UserRole.studentPersonal,
-        ),
-      ),
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (res['success'] == true) {
+      setState(() {
+        _otpSent = true;
+        _otpController.clear();
+      });
+      _startResendCountdown();
+      AppToast.show(
+        context,
+        res['message'] ?? 'Đã gửi mã OTP kích hoạt tới $email',
+        type: ToastType.success,
+      );
+    } else {
+      AppToast.show(
+        context,
+        res['message'] ?? 'Không thể gửi mã OTP đăng ký',
+        type: ToastType.error,
+      );
+    }
+  }
+
+  /// Bước 2: Xác thực mã OTP 6 số để hoàn tất tạo tài khoản vào CSDL
+  Future<void> _handleVerifyOtpAndCreateAccount() async {
+    if (_isLoading) return;
+
+    final otp = _otpController.text.trim();
+    if (otp.length < 4) {
+      AppToast.show(
+        context,
+        'Vui lòng nhập đầy đủ mã OTP 6 số',
+        type: ToastType.warning,
+      );
+      return;
+    }
+
+    final email = _gmailController.text.trim();
+    setState(() => _isLoading = true);
+
+    final verifyRes = await AuthService.verifyRegister(
+      email: email,
+      otp: otp,
     );
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (verifyRes['success'] == true) {
+      AppToast.show(
+        context,
+        'Tạo tài khoản thành công! Vui lòng đăng nhập.',
+        type: ToastType.success,
+      );
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const LoginScreen(
+            initialRole: UserRole.studentPersonal,
+          ),
+        ),
+      );
+    } else {
+      AppToast.show(
+        context,
+        verifyRes['message'] ?? 'Mã OTP không chính xác hoặc đã hết hạn',
+        type: ToastType.error,
+      );
+    }
   }
 
   @override
@@ -132,9 +222,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Đăng ký',
-                        style: TextStyle(
+                      Text(
+                        _otpSent ? 'Xác thực OTP' : 'Đăng ký',
+                        style: const TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w900,
                           color: _textPrimary,
@@ -154,6 +244,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _fullNameController,
+                  enabled: !_otpSent,
                   textCapitalization: TextCapitalization.words,
                   decoration: _inputDecoration(
                     hint: 'Nhập họ và tên...',
@@ -165,13 +256,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 14),
 
                 // 2. Gmail
-                const Text(
-                  'Gmail',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Gmail',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                    ),
+                    if (_otpSent)
+                      GestureDetector(
+                        onTap: () {
+                          _timer?.cancel();
+                          setState(() {
+                            _otpSent = false;
+                            _otpController.clear();
+                          });
+                        },
+                        child: const Text(
+                          'Sửa thông tin',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: _primaryBlue,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _gmailController,
+                  enabled: !_otpSent,
                   keyboardType: TextInputType.emailAddress,
                   decoration: _inputDecoration(
                     hint: 'Nhập địa chỉ Gmail...',
@@ -185,89 +300,156 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 14),
 
-                // 3. Mật khẩu
-                const Text(
-                  'Mật khẩu',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  decoration: _inputDecoration(
-                    hint: 'Tối thiểu 6 ký tự...',
-                    icon: Icons.lock_outline_rounded,
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                        color: const Color(0xFF94A3B8),
-                        size: 20,
+                // Ẩn bớt ô mật khẩu khi đã sang bước nhập OTP cho gọn màn hình
+                if (!_otpSent) ...[
+                  const Text(
+                    'Mật khẩu',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _passwordController,
+                    obscureText: _obscurePassword,
+                    decoration: _inputDecoration(
+                      hint: 'Tối thiểu 6 ký tự...',
+                      icon: Icons.lock_outline_rounded,
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          color: const Color(0xFF94A3B8),
+                          size: 20,
+                        ),
+                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                       ),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                    ),
+                    validator: (val) =>
+                    (val == null || val.length < 6) ? 'Mật khẩu tối thiểu 6 ký tự' : null,
+                  ),
+                  const SizedBox(height: 14),
+
+                  const Text(
+                    'Xác nhận mật khẩu',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _confirmPasswordController,
+                    obscureText: _obscureConfirmPassword,
+                    decoration: _inputDecoration(
+                      hint: 'Nhập lại mật khẩu...',
+                      icon: Icons.lock_reset_rounded,
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureConfirmPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          color: const Color(0xFF94A3B8),
+                          size: 20,
+                        ),
+                        onPressed: () =>
+                            setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
+                      ),
+                    ),
+                    validator: (val) {
+                      if (val == null || val.isEmpty) return 'Vui lòng xác nhận mật khẩu';
+                      if (val != _passwordController.text) return 'Mật khẩu xác nhận không khớp';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: Checkbox(
+                          value: _agreedToTerms,
+                          activeColor: _primaryBlue,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                          onChanged: (val) => setState(() => _agreedToTerms = val ?? true),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Tôi đồng ý với Điều khoản dịch vụ và Chính sách bảo mật của ERM-6',
+                          style: TextStyle(fontSize: 12, color: _textSecondary, height: 1.35),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+
+                // KHUNG NHẬP MÃ OTP TRỰC TIẾP KHI ĐÃ GỬI MÃ
+                if (_otpSent) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF6FF),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _primaryBlue.withValues(alpha: 0.25)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.mark_email_read_outlined, color: _primaryBlue, size: 22),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Mã xác thực 6 số đã được gửi tới ${_gmailController.text.trim()}. Vui lòng kiểm tra hộp thư (hoặc mục Spam).',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: _textPrimary,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  validator: (val) =>
-                  (val == null || val.length < 6) ? 'Mật khẩu tối thiểu 6 ký tự' : null,
-                ),
-                const SizedBox(height: 14),
-
-                // 4. Xác nhận mật khẩu
-                const Text(
-                  'Xác nhận mật khẩu',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _confirmPasswordController,
-                  obscureText: _obscureConfirmPassword,
-                  decoration: _inputDecoration(
-                    hint: 'Nhập lại mật khẩu...',
-                    icon: Icons.lock_reset_rounded,
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureConfirmPassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        color: const Color(0xFF94A3B8),
-                        size: 20,
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Mã xác thực OTP (6 số)',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
                       ),
-                      onPressed: () =>
-                          setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
-                    ),
+                      GestureDetector(
+                        onTap: _resendSeconds == 0 ? _handleSendRegisterOtp : null,
+                        child: Text(
+                          _resendSeconds > 0 ? 'Gửi lại sau ${_resendSeconds}s' : 'Gửi lại mã',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: _resendSeconds > 0 ? _textSecondary : _primaryBlue,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  validator: (val) {
-                    if (val == null || val.isEmpty) return 'Vui lòng xác nhận mật khẩu';
-                    if (val != _passwordController.text) return 'Mật khẩu xác nhận không khớp';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _otpController,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 8,
+                      color: _textPrimary,
+                    ),
+                    decoration: _inputDecoration(
+                      hint: '••••••',
+                      icon: Icons.verified_user_outlined,
+                    ).copyWith(counterText: ''),
+                  ),
+                ],
 
-                // Điều khoản
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: Checkbox(
-                        value: _agreedToTerms,
-                        activeColor: _primaryBlue,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                        onChanged: (val) => setState(() => _agreedToTerms = val ?? true),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'Tôi đồng ý với Điều khoản dịch vụ và Chính sách bảo mật của ERM-6',
-                        style: TextStyle(fontSize: 12, color: _textSecondary, height: 1.35),
-                      ),
-                    ),
-                  ],
-                ),
                 const SizedBox(height: 22),
 
-                // Nút Tạo tài khoản (Gradient xanh đồng bộ)
+                // Nút hành động chính
                 Container(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
@@ -285,17 +467,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ],
                   ),
                   child: ElevatedButton(
-                    onPressed: _handleRegister,
+                    onPressed: _isLoading
+                        ? null
+                        : (_otpSent
+                        ? _handleVerifyOtpAndCreateAccount
+                        : _handleSendRegisterOtp),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.transparent,
+                      disabledBackgroundColor: Colors.transparent,
                       shadowColor: Colors.transparent,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
-                    child: const Text(
-                      'TẠO TÀI KHOẢN',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                    child: _isLoading
+                        ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                    )
+                        : Text(
+                      _otpSent ? 'XÁC NHẬN & TẠO TÀI KHOẢN' : 'NHẬN MÃ OTP XÁC THỰC',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
+                      ),
                     ),
                   ),
                 ),
@@ -347,7 +544,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8), letterSpacing: 0),
       prefixIcon: Icon(icon, color: const Color(0xFF94A3B8), size: 20),
       suffixIcon: suffixIcon,
       filled: true,
