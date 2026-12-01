@@ -47,7 +47,7 @@ const mapBackendStudent = (u: BackendUser): StudentRow => {
   return {
     rawId: u.id,
     id: String(u.id),
-    code: `HS${String(u.id).padStart(3, '0')}`,
+    code: `HS2026-${String(u.id).padStart(4, '0')}`,
     name: u.fullName || 'Chưa cập nhật',
     email: u.email || '',
     avatarUrl: u.avatarUrl || null,
@@ -354,7 +354,7 @@ export const StudentListPage: React.FC = () => {
           <table className="w-full text-left border-collapse min-w-[920px]">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-                <th className="py-3 px-4 w-20">Mã ID</th>
+                <th className="py-3 px-4 w-32">Mã ID</th>
                 <th className="py-3 px-4 min-w-[200px]">Học sinh</th>
                 <th className="py-3 px-4 w-32">Lớp</th>
                 <th className="py-3 px-4 w-36">SĐT Phụ huynh</th>

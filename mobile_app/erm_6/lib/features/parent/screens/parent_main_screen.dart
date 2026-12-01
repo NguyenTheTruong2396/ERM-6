@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/family_service.dart';
 import '../widgets/child_selector_sheet.dart';
 import 'child_progress_screen.dart';
 import 'parent_dashboard_screen.dart';
@@ -21,52 +22,144 @@ class _ParentMainScreenState extends State<ParentMainScreen> {
   static const Color _primaryBlue = Color(0xFF1D54E8);
   static const Color _gradientCyan = Color(0xFF02A9D8);
   static const Color _textPrimary = Color(0xFF0F172A);
+  static const Color _textSecondary = Color(0xFF64748B);
 
   int _currentIndex = 0;
   int _selectedChildIndex = 0;
+  bool _isLoadingChildren = true;
+  String? _errorMessage;
+  List<ChildInfo> _childrenList = [];
 
-  final List _childrenList = const [
-    ChildInfo(
-      id: 'HS01',
-      name: 'Nguyễn Minh Anh',
-      className: 'Lớp 6A1 • Tiếng Anh 6',
-    ),
-    ChildInfo(
-      id: 'HS02',
-      name: 'Nguyễn Gia Bảo',
-      className: 'Lớp 6A4 • Tiếng Anh 6',
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadLinkedChildren();
+  }
+
+  Future<void> _loadLinkedChildren() async {
+    setState(() {
+      _isLoadingChildren = true;
+      _errorMessage = null;
+    });
+
+    final res = await FamilyService.getMyChildren();
+    if (!mounted) return;
+
+    if (res['success'] == true) {
+      final rawList = res['data'] is List ? res['data'] as List : <dynamic>[];
+      final List<ChildInfo> parsed = [];
+      for (final item in rawList) {
+        if (item is Map<String, dynamic>) {
+          parsed.add(ChildInfo.fromLinkJson(item));
+        }
+      }
+
+      setState(() {
+        _childrenList = parsed;
+        if (_selectedChildIndex >= _childrenList.length) {
+          _selectedChildIndex = 0;
+        }
+        _isLoadingChildren = false;
+      });
+    } else {
+      setState(() {
+        _errorMessage = res['message']?.toString() ?? 'Không tải được danh sách học sinh';
+        _isLoadingChildren = false;
+      });
+    }
+  }
 
   void _openChildSwitcher() {
+    if (_childrenList.isEmpty) return;
     showChildSelectorSheet(
       context: context,
       children: _childrenList,
       selectedIndex: _selectedChildIndex,
-      onSelect: (newIndex) {
+      onSelect: (int newIndex) {
         setState(() {
-          _selectedChildIndex = newIndex as int;
+          _selectedChildIndex = newIndex;
         });
       },
     );
   }
 
+  Widget _buildEmptyOrLoadingState() {
+    if (_isLoadingChildren) {
+      return const Center(
+        child: CircularProgressIndicator(color: _primaryBlue),
+      );
+    }
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: _primaryBlue.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.family_restroom_rounded, size: 42, color: _primaryBlue),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              _errorMessage ?? 'Chưa có học sinh liên kết',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: _textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Tài khoản của bạn hiện chưa được nhà trường liên kết với hồ sơ học sinh nào. Vui lòng liên hệ Quản trị viên để kích hoạt.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: _textSecondary, height: 1.45),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: _loadLinkedChildren,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Tải lại dữ liệu', style: TextStyle(fontWeight: FontWeight.w800)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _primaryBlue,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final activeChild = _childrenList[_selectedChildIndex] as ChildInfo;
+    final bool hasChildren = _childrenList.isNotEmpty;
+    final ChildInfo? activeChild = hasChildren ? _childrenList[_selectedChildIndex] : null;
 
-    final pages = [
-      ParentDashboardScreen(
-        activeChild: activeChild,
-        totalChildren: _childrenList.length,
-        onSwitchChild: _openChildSwitcher,
-      ),
-      const ChildProgressScreen(),
+    final List<Widget> pages = [
+      hasChildren
+          ? RefreshIndicator(
+        onRefresh: _loadLinkedChildren,
+        child: ParentDashboardScreen(
+          activeChild: activeChild!,
+          totalChildren: _childrenList.length,
+          onSwitchChild: _openChildSwitcher,
+        ),
+      )
+          : _buildEmptyOrLoadingState(),
+      hasChildren ? const ChildProgressScreen() : _buildEmptyOrLoadingState(),
       ParentProfileScreen(
         phoneNumber: widget.phoneNumber,
         childrenList: _childrenList,
         selectedChildIndex: _selectedChildIndex,
-        onSelectChild: (index) {
+        onSelectChild: (dynamic index) {
           setState(() => _selectedChildIndex = index as int);
         },
       ),
@@ -108,8 +201,14 @@ class _ParentMainScreenState extends State<ParentMainScreen> {
                     ),
                   ),
                   Text(
-                    'Đang xem: ${activeChild.name}',
-                    style: const TextStyle(fontSize: 11.5, color: _primaryBlue, fontWeight: FontWeight.w700),
+                    activeChild != null
+                        ? 'Đang xem: ${activeChild.name}'
+                        : 'Chưa liên kết học sinh',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: _primaryBlue,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),

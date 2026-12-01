@@ -1,22 +1,57 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/user_service.dart';
 
 class ChildInfo {
   final String id;
   final String name;
   final String className;
+  final String schoolName;
+  final String? email;
+  final String? avatarUrl;
 
   const ChildInfo({
     required this.id,
     required this.name,
     required this.className,
+    this.schoolName = 'Tiếng Anh 6',
+    this.email,
+    this.avatarUrl,
   });
+
+  factory ChildInfo.fromLinkJson(Map<String, dynamic> linkJson) {
+    final student = linkJson['student'] is Map<String, dynamic>
+        ? linkJson['student'] as Map<String, dynamic>
+        : linkJson;
+
+    final rawClassName = student['classroomName']?.toString().trim();
+    final rawClassId = student['classroomId'];
+    final String formattedClass;
+    if (rawClassName != null && rawClassName.isNotEmpty) {
+      formattedClass = 'Lớp $rawClassName • Tiếng Anh 6';
+    } else if (rawClassId != null) {
+      formattedClass = 'Lớp ID: $rawClassId • Tiếng Anh 6';
+    } else {
+      formattedClass = 'Chưa xếp lớp • Tiếng Anh 6';
+    }
+
+    return ChildInfo(
+      id: student['id']?.toString() ?? '',
+      name: (student['fullName']?.toString().trim().isNotEmpty ?? false)
+          ? student['fullName'].toString().trim()
+          : 'Học sinh ERM-6',
+      className: formattedClass,
+      schoolName: 'Tiếng Anh 6',
+      email: student['email']?.toString(),
+      avatarUrl: UserService.resolveAvatarUrl(student['avatarUrl']?.toString()),
+    );
+  }
 }
 
 void showChildSelectorSheet({
   required BuildContext context,
-  required List children,
+  required List<ChildInfo> children,
   required int selectedIndex,
-  required ValueChanged onSelect,
+  required ValueChanged<int> onSelect,
 }) {
   const Color primaryBlue = Color(0xFF1D54E8);
   const Color textPrimary = Color(0xFF0F172A);
@@ -54,7 +89,7 @@ void showChildSelectorSheet({
             for (int i = 0; i < children.length; i++) ...[
               Builder(
                 builder: (_) {
-                  final child = children[i] as ChildInfo;
+                  final child = children[i];
                   final isSelected = i == selectedIndex;
                   return GestureDetector(
                     onTap: () {
