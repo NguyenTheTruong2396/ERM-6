@@ -1,9 +1,13 @@
 import { AiModel } from './ai.model';
-import { StudyPlanResponseDto,
-        UserWeaknessDto,
-        PronunciationCoachInputDto,
-        PronunciationFeedbackDto,
-        OllamaChatResponseDto} from './ai.dto';
+import {
+  StudyPlanResponseDto,
+  UserWeaknessDto,
+  PronunciationCoachInputDto,
+  PronunciationFeedbackDto,
+  WritingCheckInputDto,
+  WritingCheckResultDto,
+  OllamaChatResponseDto,
+} from './ai.dto';
 
 export class AiService {
   private static readonly OLLAMA_URL = `${process.env.OLLAMA_BASE_URL || 'http://localhost:11434'}/api/chat`;
@@ -93,6 +97,74 @@ Trả về JSON theo đúng cấu trúc sau:
       const cleanJson = rawContent.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 
       return JSON.parse(cleanJson) as StudyPlanResponseDto;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  // ── Writing Check (Qwen AI chấm ngữ pháp bài viết) ─────────────────────
+
+  static async evaluateWriting(input: WritingCheckInputDto): Promise<WritingCheckResultDto> {
+    const systemPrompt = `Bạn là giáo viên tiếng Anh lớp 6 (sách Global Success).
+Nhiệm vụ: chấm bài viết (writing) của học sinh, kiểm tra ngữ pháp, từ vựng và cấu trúc câu.
+Tiêu chí chấm: đúng ngữ pháp, từ vựng phù hợp trình độ lớp 6, diễn đạt rõ ràng.
+BẮT BUỘC trả về đúng định dạng JSON, không thêm bất kỳ văn bản nào bên ngoài JSON.`;
+
+    const grammarHints = input.grammarContext.length > 0
+      ? `Ngữ pháp trọng tâm bài này: ${input.grammarContext.join('; ')}`
+      : 'Không có ngữ pháp trọng tâm cụ thể.';
+
+    const userPrompt = `Bài học: "${input.lessonTitle}"
+${grammarHints}
+
+Đề bài: ${input.prompt}
+Bài viết của học sinh:
+"""
+${input.content}
+"""
+
+Trả về JSON theo đúng cấu trúc sau:
+{
+  "score": <số nguyên 0-10>,
+  "is_passed": <true nếu score >= 5, false nếu < 5>,
+  "grammar_errors": [
+    { "original": "câu/cụm sai", "correction": "câu/cụm đúng", "explanation_vi": "giải thích lỗi bằng tiếng Việt" }
+  ],
+  "vocabulary_suggestions": ["gợi ý từ vựng phù hợp trình độ lớp 6 (tối đa 3)"],
+  "overall_feedback": "nhận xét tổng quan bằng tiếng Việt, khích lệ học sinh",
+  "corrected_version": "bài viết hoàn chỉnh sau khi đã sửa hết lỗi"
+}`;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), this.TIMEOUT_MS);
+
+    try {
+      const response = await fetch(this.OLLAMA_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: this.MODEL_NAME,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          format: 'json',
+          think: false,
+          stream: false,
+          options: { temperature: 0.3, num_ctx: 2048 },
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Ollama API error: ${response.status} ${response.statusText}`);
+      }
+
+      const data = (await response.json()) as OllamaChatResponseDto;
+      const rawContent = data.message?.content || '{}';
+      const cleanJson = rawContent.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+
+      return JSON.parse(cleanJson) as WritingCheckResultDto;
     } finally {
       clearTimeout(timeout);
     }

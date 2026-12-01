@@ -51,3 +51,27 @@ export interface OllamaChatResponseDto {
   };
   done: boolean;
 }
+
+// ─── Writing Check DTOs (used by lesson_program module) ──────────────────────
+
+export interface WritingCheckInputDto {
+  lessonTitle: string;
+  grammarContext: string[];   // Danh sách ngữ pháp trọng tâm trong bài
+  prompt: string;             // Đề bài
+  content: string;            // Bài viết của học sinh
+}
+
+export interface GrammarErrorDto {
+  original: string;
+  correction: string;
+  explanation_vi: string;
+}
+
+export interface WritingCheckResultDto {
+  score: number;              // 0..10
+  is_passed: boolean;
+  grammar_errors: GrammarErrorDto[];
+  vocabulary_suggestions: string[];
+  overall_feedback: string;
+  corrected_version: string;
+}
