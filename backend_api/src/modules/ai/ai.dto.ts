@@ -75,3 +75,12 @@ export interface WritingCheckResultDto {
   overall_feedback: string;
   corrected_version: string;
 }
+
+export interface WeakKnowledgeInput {
+  kcId: number;
+  kcCode: string;
+  kcName: string;
+  skill: string;
+  masteryScore: number;
+  wrongExamples: string[];
+}

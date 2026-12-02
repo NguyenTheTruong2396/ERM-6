@@ -45,6 +45,14 @@ app.use('/api/questions', questionRRoutes );
 import testRoutes from './modules/tests/test.route';
 app.use('/api/tests', testRoutes);
 
+// submissions
+import submissionRoutes from './modules/submissions/submission.route';
+app.use('/api/submissions', submissionRoutes);
+
+// roadmap
+import roadmapRoutes from './modules/roadmap/roadmap.route';
+app.use('/api/roadmap', roadmapRoutes);
+
 // Handle 404 Not Found for undefined routes
 app.use((req: Request, res: Response) => {
   res.status(404).json({
