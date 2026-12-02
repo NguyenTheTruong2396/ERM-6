@@ -7,6 +7,7 @@ import {
   WritingCheckInputDto,
   WritingCheckResultDto,
   OllamaChatResponseDto,
+  WeakKnowledgeInput,
 } from './ai.dto';
 
 export class AiService {
@@ -227,5 +228,43 @@ Hãy trả về JSON theo đúng cấu trúc sau:
       clearTimeout(timeout);
     }
   }
+
+  static async generateLearningRoadmap(
+  weakItems: WeakKnowledgeInput[],
+): Promise<Record<string, any[]>> {
+  if (weakItems.length === 0) return {};
+
+  const prompt = `Bạn là gia sư tiếng Anh lớp 6 (Global Success).
+Dựa trên kết quả làm bài thực tế của học sinh, hãy phân tích các đơn vị kiến thức (Knowledge Components) bị hổng dưới đây và tạo lộ trình ôn tập bằng tiếng Việt cho từng kcId:
+${JSON.stringify(weakItems, null, 2)}
+
+Trả về JSON object có key là chuỗi kcId và value là mảng các bước học tập (mỗi phần tử gồm: step, actionType, title, description, targetSkill, estimatedMinutes).`;
+
+  const ollamaUrl = process.env.OLLAMA_URL;
+  const modelName = process.env.QWEN_MODEL;
+
+  if (!ollamaUrl || !modelName) {
+    throw new Error('AI_CONFIG_MISSING');
+  }
+
+  const response = await fetch(`${ollamaUrl}/api/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: modelName,
+      prompt,
+      format: 'json',
+      stream: false,
+      options: { temperature: 0 },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`AI_SERVICE_ERROR_${response.status}`);
+  }
+
+const data = (await response.json()) as { response?: string };
+return JSON.parse(data.response || '{}');
+}
 
 }

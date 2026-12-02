@@ -19,10 +19,10 @@ declare global {
 }
 
 /**
- * Middleware xác thực JWT.
- * Header: Authorization: Bearer <token>
- * Thành công → gán req.user và gọi next().
- * Thất bại → trả 401.
+- Middleware xác thực JWT.
+- Header: Authorization: Bearer <token>
+- Thành công → gán req.user và gọi next().
+- Thất bại → trả 401.
  */
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
@@ -41,4 +41,27 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
   } catch {
     res.status(401).json({ success: false, message: 'Invalid or expired token.' });
   }
+}
+
+/**
+- Middleware phân quyền theo roleId 
+- Đặt sau authMiddleware.
+ */
+export function authorizeRoles(...allowedRoleIds: number[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Unauthenticated user.' });
+      return;
+    }
+
+    if (!allowedRoleIds.includes(req.user.roleId)) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: You do not have permission to access this resource.',
+      });
+      return;
+    }
+
+    next();
+  };
 }

@@ -1,13 +1,12 @@
 import { Router } from 'express';
-import { authMiddleware } from '../../shared/middlewares/auth.middleware';
-// import { roleMiddleware } from '../../shared/middlewares/role.middleware';
+import { authMiddleware, authorizeRoles } from '../../shared/middlewares/auth.middleware';
 import { QuestionController } from './question.controller';
 
 const router = Router();
 
 // Bắt buộc đăng nhập & chỉ dành cho Admin
 router.use(authMiddleware);
-// router.use(roleMiddleware(['admin'])); // Bật dòng này theo đúng tên middleware phân quyền của bạn
+router.use(authorizeRoles(1, 2));
 
 router.get('/', QuestionController.getAll);
 router.get('/metadata', QuestionController.getMetadata);
