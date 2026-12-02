@@ -34,6 +34,10 @@ app.use('/api/lesson_program', lessonProgramRoutes);
 import questionRRoutes from "./modules/questions/question.route";
 app.use('/api/questions', questionRRoutes );
 
+//tests
+import testRoutes from './modules/tests/test.route';
+app.use('/api/tests', testRoutes);
+
 // Handle 404 Not Found for undefined routes
 app.use((req: Request, res: Response) => {
   res.status(404).json({
