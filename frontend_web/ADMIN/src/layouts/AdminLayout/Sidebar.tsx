@@ -130,15 +130,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                         to="/admin/users/students"
                         onClick={onCloseMobile}
                         className={({ isActive }) => `
-                          flex items-center justify-between px-2.5 py-1.5 text-xs font-medium rounded-md transition-all
+                          block px-2.5 py-1.5 text-xs font-medium rounded-md transition-all
                           ${isActive ? 'bg-slate-900 text-white font-semibold shadow-sm' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'}
                         `}
                       >
-                        <span>Học sinh</span>
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-sm">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                          <span>+12</span>
-                        </span>
+                        Học sinh
                       </NavLink>
                       <NavLink
                         to="/admin/users/teachers"
