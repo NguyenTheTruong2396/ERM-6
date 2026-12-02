@@ -11,6 +11,7 @@ export interface IUser {
   full_name: string;
   role_id: number;
   classroom_id: number | null;
+  classroom_name?: string | null;
   avatar_url: string | null;
   dob: Date | null;
   gender: boolean;
@@ -54,7 +55,11 @@ export interface UpdateUserFields {
 export const UsersModel = {
   async findById(userId: number): Promise<IUser | null> {
     const res = await dbPool.query<IUser>(
-      `SELECT * FROM ${SCHEMA}.users WHERE id = $1 LIMIT 1`,
+      `SELECT u.*, c.name AS classroom_name
+       FROM ${SCHEMA}.users u
+       LEFT JOIN ${SCHEMA}.classroom c ON c.id = u.classroom_id
+       WHERE u.id = $1
+       LIMIT 1`,
       [userId]
     );
     return res.rows[0] || null;

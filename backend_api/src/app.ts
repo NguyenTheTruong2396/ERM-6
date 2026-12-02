@@ -20,10 +20,11 @@ app.get("/", (req: Request, res: Response) => {
 
 import authRoutes from "./modules/auth/auth.route";
 import userRoutes from "./modules/users/users.route";
+import familyRoutes from './modules/family/family.route';
 // Mount all auth module routes under prefix /api/auth
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
-
+app.use('/api/family', familyRoutes);
 //module AI
 import aiRoutes from "./modules/ai/ai.route";
 app.use('/api/ai', aiRoutes);

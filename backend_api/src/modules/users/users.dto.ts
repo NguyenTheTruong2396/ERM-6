@@ -90,6 +90,7 @@ export interface UserProfileResponseDTO {
   fullName: string;
   roleId: number;
   classroomId: number | null;
+  classroomName: string | null;
   avatarUrl: string | null;
   dob: Date | null;
   gender: boolean;
@@ -109,6 +110,7 @@ export const toUserProfileDTO = (user: IUser): UserProfileResponseDTO => ({
   fullName: user.full_name,
   roleId: user.role_id,
   classroomId: user.classroom_id,
+  classroomName: user.classroom_name ?? null,
   avatarUrl: user.avatar_url,
   dob: user.dob,
   gender: user.gender,
