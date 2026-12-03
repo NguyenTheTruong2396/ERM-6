@@ -4,11 +4,15 @@ import 'lesson/unit_detail_screen.dart';
 class SgkBookReaderScreen extends StatefulWidget {
   final int volume; // 1 hoặc 2
   final int initialPage;
+  final Map<int, double>? unitProgressMap; // Tiến độ thật theo unitNumber (1..12)
+  final Map<int, int>? unitIdByNumber; // Map unitNumber -> unit.id trong DB
 
   const SgkBookReaderScreen({
     super.key,
     required this.volume,
     this.initialPage = 0,
+    this.unitProgressMap,
+    this.unitIdByNumber,
   });
 
   @override
@@ -16,22 +20,13 @@ class SgkBookReaderScreen extends StatefulWidget {
 }
 
 class _SgkBookReaderScreenState extends State<SgkBookReaderScreen> {
-  static const Color _primaryBlue = Color(0xFF1D54E8);
-  static const Color _gradientCyan = Color(0xFF02A9D8);
+  static const Color _vol1Primary = Color(0xFF1D54E8);
+  static const Color _vol1Gradient = Color(0xFF02A9D8);
+  static const Color _vol2Primary = Color(0xFF7E22CE);
+  static const Color _vol2Gradient = Color(0xFFC048E8);
 
   late final PageController _pageController;
   late int _currentPage;
-
-  // Tiến độ giả lập hiện tại của các Unit (1.0 = đã hoàn thành)
-  // Sau này nối API/CSDL sẽ truyền tiến độ thật của học sinh vào đây
-  final Map<int, double> _unitProgress = const {
-    1: 1.0,
-    2: 0.75,
-    3: 0.35,
-    4: 0.0,
-    5: 0.0,
-    6: 0.0,
-  };
 
   @override
   void initState() {
@@ -46,95 +41,99 @@ class _SgkBookReaderScreenState extends State<SgkBookReaderScreen> {
     super.dispose();
   }
 
-  bool _isReview1Unlocked() {
-    return (_unitProgress[1] ?? 0) >= 1.0 &&
-        (_unitProgress[2] ?? 0) >= 1.0 &&
-        (_unitProgress[3] ?? 0) >= 1.0;
+  double _progressOf(int unitNum) => widget.unitProgressMap?[unitNum] ?? 0.0;
+
+  bool _areUnitsCompleted(List<int> nums) {
+    return nums.every((n) => _progressOf(n) >= 1.0);
   }
 
-  bool _isReview2Unlocked() {
-    return (_unitProgress[4] ?? 0) >= 1.0 &&
-        (_unitProgress[5] ?? 0) >= 1.0 &&
-        (_unitProgress[6] ?? 0) >= 1.0;
-  }
-
-  /// Xác định Unit hoặc Review theo số trang sách Tập 1
+  /// Xác định Unit hoặc Review theo số trang của cả Tập 1 & Tập 2
   Map<String, dynamic>? _getLessonForPage(int page) {
     if (widget.volume == 1) {
       if (page >= 6 && page <= 15) {
-        return {
-          'unitNumber': 1,
-          'title': 'Unit 1: My New School',
-          'pageRange': 'Trang 6 - 15',
-          'isReview': false,
-          'isUnlocked': true,
-        };
+        return {'unitId': widget.unitIdByNumber?[1] ?? 1, 'unitNumber': 1, 'title': 'Unit 1: My New School', 'pageRange': 'Trang 6 - 15', 'isReview': false, 'isUnlocked': true};
       }
       if (page >= 16 && page <= 25) {
-        return {
-          'unitNumber': 2,
-          'title': 'Unit 2: My House',
-          'pageRange': 'Trang 16 - 25',
-          'isReview': false,
-          'isUnlocked': true,
-        };
+        return {'unitId': widget.unitIdByNumber?[2] ?? 2, 'unitNumber': 2, 'title': 'Unit 2: My House', 'pageRange': 'Trang 16 - 25', 'isReview': false, 'isUnlocked': true};
       }
       if (page >= 26 && page <= 35) {
-        return {
-          'unitNumber': 3,
-          'title': 'Unit 3: My Friends',
-          'pageRange': 'Trang 26 - 35',
-          'isReview': false,
-          'isUnlocked': true,
-        };
+        return {'unitId': widget.unitIdByNumber?[3] ?? 3, 'unitNumber': 3, 'title': 'Unit 3: My Friends', 'pageRange': 'Trang 26 - 35', 'isReview': false, 'isUnlocked': true};
       }
       if (page == 36 || page == 37) {
-        final unlocked = _isReview1Unlocked();
         return {
-          'unitNumber': 101, // Mã bài Review 1
+          'unitId': 4,
+          'unitNumber': 101,
+          'milestoneCode': 'MILESTONE_1_3',
           'title': 'Review 1 (Units 1 - 2 - 3)',
           'pageRange': 'Trang 36 - 37',
           'isReview': true,
-          'isUnlocked': unlocked,
+          'isUnlocked': _areUnitsCompleted([1, 2, 3]),
           'lockHint': 'Hoàn thành đủ Unit 1, 2, 3 để mở khóa & kiểm tra lộ trình',
         };
       }
       if (page >= 38 && page <= 47) {
-        return {
-          'unitNumber': 4,
-          'title': 'Unit 4: My Neighbourhood',
-          'pageRange': 'Trang 38 - 47',
-          'isReview': false,
-          'isUnlocked': true,
-        };
+        return {'unitId': widget.unitIdByNumber?[4] ?? 5, 'unitNumber': 4, 'title': 'Unit 4: My Neighbourhood', 'pageRange': 'Trang 38 - 47', 'isReview': false, 'isUnlocked': true};
       }
       if (page >= 48 && page <= 57) {
-        return {
-          'unitNumber': 5,
-          'title': 'Unit 5: Natural Wonders of Viet Nam',
-          'pageRange': 'Trang 48 - 57',
-          'isReview': false,
-          'isUnlocked': true,
-        };
+        return {'unitId': widget.unitIdByNumber?[5] ?? 6, 'unitNumber': 5, 'title': 'Unit 5: Natural Wonders of Viet Nam', 'pageRange': 'Trang 48 - 57', 'isReview': false, 'isUnlocked': true};
       }
       if (page >= 58 && page <= 67) {
-        return {
-          'unitNumber': 6,
-          'title': 'Unit 6: Our Tet Holiday',
-          'pageRange': 'Trang 58 - 67',
-          'isReview': false,
-          'isUnlocked': true,
-        };
+        return {'unitId': widget.unitIdByNumber?[6] ?? 7, 'unitNumber': 6, 'title': 'Unit 6: Our Tet Holiday', 'pageRange': 'Trang 58 - 67', 'isReview': false, 'isUnlocked': true};
       }
       if (page == 68 || page == 69) {
-        final unlocked = _isReview2Unlocked();
         return {
-          'unitNumber': 102, // Mã bài Review 2
+          'unitId': 8,
+          'unitNumber': 102,
+          'milestoneCode': 'MILESTONE_4_6',
           'title': 'Review 2 (Units 4 - 5 - 6)',
           'pageRange': 'Trang 68 - 69',
           'isReview': true,
-          'isUnlocked': unlocked,
+          'isUnlocked': _areUnitsCompleted([4, 5, 6]),
           'lockHint': 'Hoàn thành đủ Unit 4, 5, 6 để mở khóa & cập nhật lộ trình',
+        };
+      }
+    } else {
+      // Tập 2 (Unit 7 - Unit 12 & Review 3 - 4)
+      if (page >= 6 && page <= 15) {
+        return {'unitId': widget.unitIdByNumber?[7] ?? 9, 'unitNumber': 7, 'title': 'Unit 7: Television', 'pageRange': 'Trang 6 - 15', 'isReview': false, 'isUnlocked': true};
+      }
+      if (page >= 16 && page <= 25) {
+        return {'unitId': widget.unitIdByNumber?[8] ?? 10, 'unitNumber': 8, 'title': 'Unit 8: Sports and Games', 'pageRange': 'Trang 16 - 25', 'isReview': false, 'isUnlocked': true};
+      }
+      if (page >= 26 && page <= 35) {
+        return {'unitId': widget.unitIdByNumber?[9] ?? 11, 'unitNumber': 9, 'title': 'Unit 9: Cities of the World', 'pageRange': 'Trang 26 - 35', 'isReview': false, 'isUnlocked': true};
+      }
+      if (page == 36 || page == 37) {
+        return {
+          'unitId': 12,
+          'unitNumber': 103,
+          'milestoneCode': 'MILESTONE_7_9',
+          'title': 'Review 3 (Units 7 - 8 - 9)',
+          'pageRange': 'Trang 36 - 37',
+          'isReview': true,
+          'isUnlocked': _areUnitsCompleted([7, 8, 9]),
+          'lockHint': 'Hoàn thành đủ Unit 7, 8, 9 để mở khóa & kiểm tra lộ trình',
+        };
+      }
+      if (page >= 38 && page <= 47) {
+        return {'unitId': widget.unitIdByNumber?[10] ?? 13, 'unitNumber': 10, 'title': 'Unit 10: Our Houses in the Future', 'pageRange': 'Trang 38 - 47', 'isReview': false, 'isUnlocked': true};
+      }
+      if (page >= 48 && page <= 57) {
+        return {'unitId': widget.unitIdByNumber?[11] ?? 14, 'unitNumber': 11, 'title': 'Unit 11: Our Greener World', 'pageRange': 'Trang 48 - 57', 'isReview': false, 'isUnlocked': true};
+      }
+      if (page >= 58 && page <= 67) {
+        return {'unitId': widget.unitIdByNumber?[12] ?? 15, 'unitNumber': 12, 'title': 'Unit 12: Robots', 'pageRange': 'Trang 58 - 67', 'isReview': false, 'isUnlocked': true};
+      }
+      if (page == 68 || page == 69) {
+        return {
+          'unitId': 16,
+          'unitNumber': 104,
+          'milestoneCode': 'MILESTONE_10_12',
+          'title': 'Review 4 (Units 10 - 11 - 12)',
+          'pageRange': 'Trang 68 - 69',
+          'isReview': true,
+          'isUnlocked': _areUnitsCompleted([10, 11, 12]),
+          'lockHint': 'Hoàn thành đủ Unit 10, 11, 12 để mở khóa & đánh giá cuối năm',
         };
       }
     }
@@ -163,8 +162,10 @@ class _SgkBookReaderScreenState extends State<SgkBookReaderScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => UnitDetailScreen(
+          unitId: info['unitId'] as int,
           unitNumber: info['unitNumber'] as int,
           unitTitle: info['title'].toString(),
+          milestoneCode: info['milestoneCode']?.toString(),
         ),
       ),
     );
@@ -172,8 +173,10 @@ class _SgkBookReaderScreenState extends State<SgkBookReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final int totalPages = widget.volume == 1 ? 72 : 1;
+    const int totalPages = 73; // Từ SGK6_0.jpg đến SGK6_72.jpg cho cả 2 tập
     final lessonInfo = _getLessonForPage(_currentPage);
+    final primaryColor = widget.volume == 1 ? _vol1Primary : _vol2Primary;
+    final gradientColor = widget.volume == 1 ? _vol1Gradient : _vol2Gradient;
 
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
@@ -229,19 +232,15 @@ class _SgkBookReaderScreenState extends State<SgkBookReaderScreen> {
       ),
       body: Stack(
         children: [
-          // 1. Trang sách cố định 100% kích thước & vị trí trên mọi trang
           Positioned.fill(
             child: PageView.builder(
               controller: _pageController,
               physics: const BouncingScrollPhysics(),
               itemCount: totalPages,
-              onPageChanged: (index) {
-                setState(() => _currentPage = index);
-              },
+              onPageChanged: (index) => setState(() => _currentPage = index),
               itemBuilder: (context, index) {
-                final imagePath = widget.volume == 1
-                    ? 'assets/images/sgk1/SGK6_$index.jpg'
-                    : 'assets/images/BiaSGK6_2.jpg';
+                final folder = widget.volume == 1 ? 'sgk1' : 'sgk2';
+                final imagePath = 'assets/images/$folder/SGK6_$index.jpg';
 
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(14, 8, 14, 96),
@@ -276,8 +275,6 @@ class _SgkBookReaderScreenState extends State<SgkBookReaderScreen> {
               },
             ),
           ),
-
-          // 2. Thanh điều hướng bài học / Review (có trạng thái khóa nếu chưa xong 3 Unit)
           Positioned(
             left: 16,
             right: 16,
@@ -288,16 +285,14 @@ class _SgkBookReaderScreenState extends State<SgkBookReaderScreen> {
                 duration: const Duration(milliseconds: 220),
                 child: lessonInfo != null
                     ? GestureDetector(
-                  key: ValueKey('${lessonInfo['unitNumber']}_${lessonInfo['isUnlocked']}'),
+                  key: ValueKey('${lessonInfo['unitId']}_${lessonInfo['isUnlocked']}'),
                   onTap: () => _handleLessonTap(lessonInfo),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                     decoration: BoxDecoration(
                       gradient: lessonInfo['isUnlocked'] == true
                           ? LinearGradient(
-                        colors: lessonInfo['isReview'] == true
-                            ? const [Color(0xFF7C3AED), Color(0xFF4F46E5)]
-                            : const [_primaryBlue, _gradientCyan],
+                        colors: [primaryColor, gradientColor],
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
                       )
@@ -342,7 +337,7 @@ class _SgkBookReaderScreenState extends State<SgkBookReaderScreen> {
                               Text(
                                 lessonInfo['isUnlocked'] == true
                                     ? (lessonInfo['isReview'] == true
-                                    ? 'Bấm vào để ôn tập & làm bài kiểm tra lộ trình'
+                                    ? 'Bấm vào để ôn tập & làm bài kiểm tra định kỳ'
                                     : 'Bấm vào để học Unit ${lessonInfo['unitNumber']}')
                                     : lessonInfo['lockHint'].toString(),
                                 maxLines: 1,

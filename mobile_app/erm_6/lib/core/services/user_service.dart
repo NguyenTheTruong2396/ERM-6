@@ -156,8 +156,17 @@ class UserService {
         final response = await http.Response.fromStream(streamed);
 
         _activeBaseUrl = urls[i];
-        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-        final JsonMap body = decoded is JsonMap ? decoded : {};
+        final rawText = utf8.decode(response.bodyBytes);
+        JsonMap body = {};
+        try {
+          final decoded = jsonDecode(rawText);
+          if (decoded is JsonMap) body = decoded;
+        } catch (_) {
+          return {
+            'success': false,
+            'message': 'Lỗi máy chủ (${response.statusCode}) khi xử lý file ảnh.',
+          };
+        }
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
           final data = body['data'];

@@ -45,6 +45,14 @@ app.use('/api/questions', questionRRoutes );
 import testRoutes from './modules/tests/test.route';
 app.use('/api/tests', testRoutes);
 
+// classes
+import classesRoutes from './modules/classes/classes.route';
+app.use('/api/classes', classesRoutes);
+
+// analytics
+import analyticsRoutes from './modules/analytics/analytics.route';
+app.use('/api/analytics', analyticsRoutes);
+=======
 // submissions
 import submissionRoutes from './modules/submissions/submission.route';
 app.use('/api/submissions', submissionRoutes);

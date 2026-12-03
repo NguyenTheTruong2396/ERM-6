@@ -4,12 +4,14 @@ class TestResultScreen extends StatelessWidget {
   final String unitTitle;
   final int correctCount;
   final int totalQuestions;
+  final List reviewDetails;
 
   const TestResultScreen({
     super.key,
     required this.unitTitle,
     required this.correctCount,
     required this.totalQuestions,
+    this.reviewDetails = const [],
   });
 
   static const Color _primaryBlue = Color(0xFF1D54E8);
@@ -19,7 +21,8 @@ class TestResultScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final score = ((correctCount / totalQuestions) * 10).toStringAsFixed(1);
+    final safeTotal = totalQuestions > 0 ? totalQuestions : 1;
+    final score = ((correctCount / safeTotal) * 10).toStringAsFixed(1);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -29,7 +32,7 @@ class TestResultScreen extends StatelessWidget {
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
         title: const Text(
-          'Kết quả & Phân tích AI',
+          'Kết quả & Đáp án chi tiết',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _textPrimary),
         ),
       ),
@@ -38,7 +41,6 @@ class TestResultScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Bảng điểm thang 10
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
@@ -53,6 +55,7 @@ class TestResultScreen extends StatelessWidget {
                 children: [
                   Text(
                     unitTitle,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 14, color: Colors.white70, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 10),
@@ -69,55 +72,62 @@ class TestResultScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 22),
-
-            // Phân tích điểm mạnh / lỗ hổng
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+            if (reviewDetails.isNotEmpty) ...[
+              const Text(
+                'Đáp án & Lời giải chi tiết',
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
               ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Đánh giá năng lực tự động',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _textPrimary),
-                  ),
-                  SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 18),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Điểm mạnh: Nắm vững từ vựng chủ đề trường học và tính từ miêu tả.',
-                          style: TextStyle(fontSize: 13, color: _textPrimary, height: 1.4),
+              const SizedBox(height: 12),
+              for (final item in reviewDetails) ...[
+                Builder(
+                  builder: (_) {
+                    final isCorrect = item['isCorrect'] == true;
+                    final correctText = item['correctOptionText']?.toString() ?? '';
+                    final explanation = item['explanation']?.toString() ?? '';
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: isCorrect ? const Color(0xFF6EE7B7) : const Color(0xFFFECDD3),
                         ),
                       ),
-                    ],
-                  ),
-                  SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.error_outline_rounded, color: Color(0xFFF59E0B), size: 18),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Cần lưu ý: Phân biệt thì Hiện tại đơn và Hiện tại tiếp diễn khi có dấu hiệu "Look!".',
-                          style: TextStyle(fontSize: 13, color: _textSecondary, height: 1.4),
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Câu ${item['orderNumber']}. ${item['content']}',
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: _textPrimary),
+                          ),
+                          if (correctText.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              'Đáp án đúng: $correctText',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF059669),
+                              ),
+                            ),
+                          ],
+                          if (explanation.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              explanation,
+                              style: const TextStyle(fontSize: 12.5, color: _textSecondary, height: 1.4),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
+                    );
+                  },
+                ),
+              ],
+            ],
+            const SizedBox(height: 16),
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
               style: ElevatedButton.styleFrom(

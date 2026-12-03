@@ -64,4 +64,6 @@ export function authorizeRoles(...allowedRoleIds: number[]) {
 
     next();
   };
+
+};
 }
