@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
@@ -20,6 +21,9 @@ class AuthService {
 
   static String? _currentToken;
   static JsonMap? _currentUser;
+
+  /// Bộ phát tín hiệu realtime mỗi khi thông tin user (tên, avatar...) thay đổi
+  static final ValueNotifier<JsonMap?> userNotifier = ValueNotifier<JsonMap?>(null);
 
   static String? get currentToken => _currentToken;
   static JsonMap? get currentUser => _currentUser;
@@ -96,11 +100,10 @@ class AuthService {
     return res;
   }
 
-  /// 6. Đăng nhập Google thuần Dart (Mở Chrome chọn tài khoản -> nhận id_token -> gửi Backend)
+  /// 6. Đăng nhập Google thuần Dart
   static Future<JsonMap> loginWithGoogle() async {
     HttpServer? server;
     try {
-      // Mở server cục bộ trên điện thoại để hứng kết quả trả về từ Google
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8080, shared: true);
       final redirectUri = 'http://localhost:8080/callback';
       final nonce = Random().nextInt(999999999).toString();
@@ -118,7 +121,6 @@ class AuthService {
 
       final completer = Completer<String?>();
       server.listen((HttpRequest request) async {
-        // Google trả id_token sau dấu # (fragment), dùng trang HTML nhỏ chuyển # thành query ?id_token=
         if (request.uri.queryParameters.containsKey('id_token')) {
           final token = request.uri.queryParameters['id_token'];
           request.response
@@ -210,10 +212,10 @@ class AuthService {
   }
 
   static Future<JsonMap> _post(
-    String path,
-    JsonMap body, {
-    Map<String, String>? extraHeaders,
-  }) async {
+      String path,
+      JsonMap body, {
+        Map<String, String>? extraHeaders,
+      }) async {
     final urls = _candidateBaseUrls();
     Object? lastError;
 
@@ -222,13 +224,13 @@ class AuthService {
       try {
         final response = await http
             .post(
-              Uri.parse(targetUrl),
-              headers: {
-                'Content-Type': 'application/json',
-                ...?extraHeaders,
-              },
-              body: jsonEncode(body),
-            )
+          Uri.parse(targetUrl),
+          headers: {
+            'Content-Type': 'application/json',
+            ...?extraHeaders,
+          },
+          body: jsonEncode(body),
+        )
             .timeout(const Duration(seconds: 12));
 
         final decoded = jsonDecode(utf8.decode(response.bodyBytes));
@@ -248,28 +250,24 @@ class AuthService {
         };
       } on SocketException catch (e) {
         lastError = e;
-        print('API $path SocketException ($targetUrl): $e');
         if (i < urls.length - 1) continue;
         return {
           'success': false,
           'message':
-              'Không kết nối được tới máy chủ. Hãy kiểm tra Backend đang chạy ở cổng 5000 (hoặc adb reverse / IP LAN nếu dùng điện thoại thật).',
+          'Không kết nối được tới máy chủ. Hãy kiểm tra Backend đang chạy ở cổng 5000 (hoặc adb reverse / IP LAN nếu dùng điện thoại thật).',
         };
       } on TimeoutException catch (e) {
-        print('API $path TimeoutException ($targetUrl): $e');
         return {
           'success': false,
           'message': 'Kết nối tới máy chủ quá hạn (timeout). Kiểm tra lại mạng hoặc Backend.',
         };
       } on FormatException catch (e) {
-        print('API $path FormatException ($targetUrl): $e');
         return {
           'success': false,
           'message': 'Máy chủ trả về dữ liệu không hợp lệ (không phải JSON).',
         };
       } catch (e) {
         lastError = e;
-        print('API $path Error ($targetUrl): $e');
         return {
           'success': false,
           'message': 'Lỗi kết nối máy chủ: $e',
@@ -293,7 +291,8 @@ class AuthService {
       _currentToken = token.toString();
     }
     if (user is JsonMap) {
-      _currentUser = user;
+      _currentUser = Map<String, dynamic>.from(user);
+      userNotifier.value = Map<String, dynamic>.from(_currentUser!);
     }
   }
 
@@ -301,6 +300,7 @@ class AuthService {
     final token = _currentToken;
     _currentToken = null;
     _currentUser = null;
+    userNotifier.value = null;
 
     if (token == null || token.isEmpty) return;
 
@@ -310,14 +310,14 @@ class AuthService {
         {},
         extraHeaders: {'Authorization': 'Bearer $token'},
       );
-    } catch (_) {
-      // Vẫn cho phép đăng xuất ở client nếu mất mạng hoặc server lỗi
-    }
+    } catch (_) {}
   }
+
   static void updateCachedUser(JsonMap updatedUser) {
     _currentUser = {
       ...?_currentUser,
       ...updatedUser,
     };
+    userNotifier.value = Map<String, dynamic>.from(_currentUser!);
   }
 }

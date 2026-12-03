@@ -1,5 +1,5 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../services/lesson_service.dart';
 import 'lesson/unit_detail_screen.dart';
 import 'sgk_book_reader_screen.dart';
 
@@ -28,6 +28,15 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   late final PageController _bookPageController;
   double _currentPage = 0.0;
 
+  int _currentUnitId = 1;
+  int _currentUnitNumber = 1;
+  String _currentUnitTitle = 'Unit 1: My New School';
+  String _currentUnitSubtitle = 'Chương trình Tiếng Anh 6 • Sẵn sàng học';
+  int _currentPercent = 0;
+
+  Map<int, double> _unitProgressMap = {};
+  Map<int, int> _unitIdByNumber = {};
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +48,57 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
         });
       }
     });
+    _loadCurrentUnit();
+  }
+
+  Future<void> _loadCurrentUnit() async {
+    final res = await LessonService.getUnits();
+    if (!mounted) return;
+
+    if (res['success'] == true && res['data'] is List) {
+      final units = (res['data'] as List).whereType().toList();
+
+      final progressMap = <int, double>{};
+      final idMap = <int, int>{};
+
+      for (final u in units) {
+        final uNum = u['unitNumber'];
+        final id = u['id'];
+        if (uNum is int && id is int) {
+          idMap[uNum] = id;
+          final total = (u['totalLessons'] as num?)?.toInt() ?? 0;
+          final done = (u['completedLessons'] as num?)?.toInt() ?? 0;
+          progressMap[uNum] = total > 0 ? (done / total).clamp(0.0, 1.0) : 0.0;
+        }
+      }
+
+      // Tìm Unit thật (unitNumber != null) chưa hoàn thành hết bài
+      final inProgress = units.firstWhere(
+            (u) {
+          final uNum = u['unitNumber'];
+          final total = (u['totalLessons'] as num?)?.toInt() ?? 0;
+          final done = (u['completedLessons'] as num?)?.toInt() ?? 0;
+          return uNum != null && (total == 0 || done < total);
+        },
+        orElse: () => units.isNotEmpty ? units.first : <String, dynamic>{},
+      );
+
+      if (inProgress.isNotEmpty) {
+        final total = (inProgress['totalLessons'] as num?)?.toInt() ?? 0;
+        final done = (inProgress['completedLessons'] as num?)?.toInt() ?? 0;
+        final percent = total > 0 ? ((done / total) * 100).round() : 0;
+
+        setState(() {
+          _unitProgressMap = progressMap;
+          _unitIdByNumber = idMap;
+          _currentUnitId = (inProgress['id'] as num?)?.toInt() ?? 1;
+          _currentUnitNumber = (inProgress['unitNumber'] as num?)?.toInt() ?? 1;
+          _currentUnitTitle = inProgress['title']?.toString() ?? 'Unit 1: My New School';
+          _currentUnitSubtitle = 'Đã hoàn thành $done / $total bài học';
+          _currentPercent = percent;
+        });
+      }
+    }
   }
 
   @override
@@ -66,238 +126,248 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       },
     ];
 
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(0, 20, 0, 100),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 1. Thẻ học tiếp bài đang dở
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_primaryBlue, _gradientCyan],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: _primaryBlue.withValues(alpha: 0.22),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
+    final currentVolume = _currentUnitNumber <= 6 ? 1 : 2;
+
+    return RefreshIndicator(
+      onRefresh: _loadCurrentUnit,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(0, 20, 0, 100),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 1. Thẻ học tiếp bài đang dở
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [_primaryBlue, _gradientCyan],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          'ĐANG HỌC DỞ • TẬP 1',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _primaryBlue.withValues(alpha: 0.22),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'ĐANG HỌC DỞ • TẬP $currentVolume',
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
+                        Text(
+                          '$_currentPercent% hoàn thành',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _currentUnitTitle,
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _currentUnitSubtitle,
+                      style: const TextStyle(fontSize: 12.5, color: Colors.white70),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => UnitDetailScreen(
+                                unitId: _currentUnitId,
+                                unitNumber: _currentUnitNumber,
+                                unitTitle: _currentUnitTitle,
+                              ),
+                            ),
+                          );
+                          _loadCurrentUnit();
+                        },
+                        icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                        label: const Text(
+                          'Tiếp tục học bài này',
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: _primaryBlue,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          elevation: 0,
+                        ),
                       ),
-                      const Text(
-                        '35% hoàn thành',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // 2. Kệ sách giáo khoa 3D tương tác kéo qua kéo lại
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Sách giáo khoa Tiếng Anh 6',
+                    style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                  ),
+                  Row(
+                    children: [
+                      Icon(Icons.swipe_rounded, size: 15, color: Colors.grey.shade500),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Kéo chọn tập',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey.shade500),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Unit 3: My Friends',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Ngoại hình & Tính cách • Thì Hiện tại tiếp diễn',
-                    style: TextStyle(fontSize: 12.5, color: Colors.white70),
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const UnitDetailScreen(
-                              unitNumber: 3,
-                              unitTitle: 'Unit 3: My Friends',
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            SizedBox(
+              height: 365,
+              child: PageView.builder(
+                controller: _bookPageController,
+                itemCount: books.length,
+                itemBuilder: (context, index) {
+                  final book = books[index];
+                  final double delta = index - _currentPage;
+                  final double absDelta = delta.abs().clamp(0.0, 1.0);
+                  final double scale = 1.0 - (absDelta * 0.12);
+                  final double angleY = delta * 0.38;
+
+                  final matrix = Matrix4.identity()
+                    ..setEntry(3, 2, 0.0014)
+                    ..rotateY(angleY)
+                    ..scale(scale, scale, 1.0);
+
+                  return Transform(
+                    alignment: Alignment.center,
+                    transform: matrix,
+                    child: _build3DBookItem(
+                      volume: book['volume'] as int,
+                      title: book['title'] as String,
+                      unitRange: book['unitRange'] as String,
+                      imagePath: book['imagePath'] as String,
+                      accentColor: book['accentColor'] as Color,
+                      isFocused: absDelta < 0.35,
+                      onTap: () async {
+                        if (absDelta < 0.35) {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => SgkBookReaderScreen(
+                                volume: book['volume'] as int,
+                                initialPage: 0,
+                                unitProgressMap: _unitProgressMap,
+                                unitIdByNumber: _unitIdByNumber,
+                              ),
                             ),
-                          ),
-                        );
+                          );
+                          _loadCurrentUnit();
+                        } else {
+                          _bookPageController.animateToPage(
+                            index,
+                            duration: const Duration(milliseconds: 350),
+                            curve: Curves.easeOutCubic,
+                          );
+                        }
                       },
-                      icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                      label: const Text(
-                        'Tiếp tục học bài này',
-                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: _primaryBlue,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        elevation: 0,
-                      ),
                     ),
+                  );
+                },
+              ),
+            ),
+
+            // Dấu chấm chỉ báo trang sách đang chọn
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(books.length, (i) {
+                final isSelected = (_currentPage.round() == i);
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  width: isSelected ? 22 : 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: isSelected ? _primaryBlue : const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(height: 24),
+
+            // 3. Góc học tập
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Góc học tập của em',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _textPrimary),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildMiniStatCard(
+                          icon: Icons.style_rounded,
+                          color: const Color(0xFF1D54E8),
+                          bgColor: const Color(0xFFEFF6FF),
+                          value: '45 từ',
+                          label: 'Từ vựng đã thuộc',
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _buildMiniStatCard(
+                          icon: Icons.check_circle_rounded,
+                          color: const Color(0xFF059669),
+                          bgColor: const Color(0xFFECFDF5),
+                          value: '8.5 đ',
+                          label: 'Điểm kiểm tra TB',
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 24),
-
-          // 2. Kệ sách giáo khoa 3D tương tác kéo qua kéo lại
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Sách giáo khoa Tiếng Anh 6',
-                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: _textPrimary),
-                ),
-                Row(
-                  children: [
-                    Icon(Icons.swipe_rounded, size: 15, color: Colors.grey.shade500),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Kéo chọn tập',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey.shade500),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          SizedBox(
-            height: 365,
-            child: PageView.builder(
-              controller: _bookPageController,
-              itemCount: books.length,
-              itemBuilder: (context, index) {
-                final book = books[index];
-                final double delta = index - _currentPage;
-                final double absDelta = delta.abs().clamp(0.0, 1.0);
-                final double scale = 1.0 - (absDelta * 0.12);
-                final double angleY = delta * 0.38; // Góc nghiêng 3D khi vuốt
-
-                final matrix = Matrix4.identity()
-                  ..setEntry(3, 2, 0.0014) // Tạo chiều sâu phối cảnh 3D
-                  ..rotateY(angleY)
-                  ..scale(scale, scale, 1.0);
-
-                return Transform(
-                  alignment: Alignment.center,
-                  transform: matrix,
-                  child: _build3DBookItem(
-                    volume: book['volume'] as int,
-                    title: book['title'] as String,
-                    unitRange: book['unitRange'] as String,
-                    imagePath: book['imagePath'] as String,
-                    accentColor: book['accentColor'] as Color,
-                    isFocused: absDelta < 0.35,
-                    onTap: () {
-                      if (absDelta < 0.35) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => SgkBookReaderScreen(
-                              volume: book['volume'] as int,
-                              initialPage: 0,
-                            ),
-                          ),
-                        );
-                      } else {
-                        _bookPageController.animateToPage(
-                          index,
-                          duration: const Duration(milliseconds: 350),
-                          curve: Curves.easeOutCubic,
-                        );
-                      }
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // Dấu chấm chỉ báo trang sách đang chọn
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(books.length, (i) {
-              final isSelected = (_currentPage.round() == i);
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                width: isSelected ? 22 : 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: isSelected ? _primaryBlue : const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: 24),
-
-          // 3. Góc học tập
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Góc học tập của em',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _textPrimary),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildMiniStatCard(
-                        icon: Icons.style_rounded,
-                        color: const Color(0xFF1D54E8),
-                        bgColor: const Color(0xFFEFF6FF),
-                        value: '45 từ',
-                        label: 'Từ vựng đã thuộc',
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildMiniStatCard(
-                        icon: Icons.check_circle_rounded,
-                        color: const Color(0xFF059669),
-                        bgColor: const Color(0xFFECFDF5),
-                        value: '8.5 đ',
-                        label: 'Điểm kiểm tra TB',
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -317,7 +387,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Column(
           children: [
-            // Giữ đúng tỷ lệ khổ sách SGK (0.72) để ảnh không bao giờ bị méo hay cắt mất chữ
             Expanded(
               child: Center(
                 child: AspectRatio(
@@ -342,7 +411,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                     ),
                     child: Stack(
                       children: [
-                        // Lớp mép trang giấy dày ở cạnh phải
                         Positioned(
                           top: 4,
                           bottom: 4,
@@ -359,8 +427,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                             ),
                           ),
                         ),
-
-                        // Lớp ảnh bìa sách chính
                         Positioned(
                           top: 0,
                           bottom: 0,
@@ -380,7 +446,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                                   imagePath,
                                   fit: BoxFit.fill,
                                 ),
-                                // Rãnh gáy sách 3D bên mép trái
                                 Positioned(
                                   top: 0,
                                   bottom: 0,
@@ -399,7 +464,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                                     ),
                                   ),
                                 ),
-                                // Nhãn Tập 1 / Tập 2 góc trên phải
                                 Positioned(
                                   top: 10,
                                   right: 10,
@@ -436,8 +500,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               ),
             ),
             const SizedBox(height: 12),
-
-            // Tên sách & tiến độ bên dưới
             Text(
               title,
               style: const TextStyle(
@@ -448,7 +510,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
             ),
             const SizedBox(height: 2),
             Text(
-              '$unitRange',
+              unitRange,
               style: const TextStyle(fontSize: 11.5, color: _textSecondary, fontWeight: FontWeight.w600),
             ),
           ],

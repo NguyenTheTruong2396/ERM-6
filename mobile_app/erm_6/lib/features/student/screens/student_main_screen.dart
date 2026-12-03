@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../core/services/auth_service.dart';
+import '../../../../core/services/user_service.dart';
 import 'student_home_screen.dart';
 import 'student_sgk_screen.dart';
 import 'student_roadmap_screen.dart';
@@ -26,6 +28,13 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
 
   int _currentIndex = 0;
   int _selectedVolume = 1; // 1 = Tập 1, 2 = Tập 2
+
+  @override
+  void initState() {
+    super.initState();
+    // Đồng bộ tên và avatar mới nhất từ server ngay khi mở trang chính
+    UserService.getMyProfile();
+  }
 
   void _handleVolumeChanged(int vol) {
     if (_selectedVolume != vol) {
@@ -82,6 +91,18 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
     );
   }
 
+  Widget _buildFallbackLogo() {
+    return Image.asset(
+      'assets/images/logo.png',
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => const Icon(
+        Icons.school_rounded,
+        color: Colors.white,
+        size: 22,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -111,36 +132,66 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
         titleSpacing: 20,
-        title: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_primaryBlue, _gradientCyan],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.school_rounded, color: Colors.white, size: 22),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        title: ValueListenableBuilder<JsonMap?>(
+          valueListenable: AuthService.userNotifier,
+          builder: (context, userMap, _) {
+            final user = userMap ?? AuthService.currentUser ?? {};
+            final rawName = (user['fullName'] ?? user['full_name'] ?? '').toString().trim();
+            final displayName = rawName.isNotEmpty ? rawName : widget.studentName;
+            final rawAvatar = (user['avatarUrl'] ?? user['avatar_url'] ?? user['avatar'])?.toString();
+            final resolvedAvatar = UserService.resolveAvatarUrl(rawAvatar);
+
+            return Row(
               children: [
-                const Text(
-                  'Tiếng Anh 6 • ERM-6',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _textPrimary),
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [_primaryBlue, _gradientCyan],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: resolvedAvatar != null
+                      ? Image.network(
+                    resolvedAvatar,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _buildFallbackLogo(),
+                  )
+                      : _buildFallbackLogo(),
                 ),
-                Text(
-                  'Xin chào, ${widget.studentName}',
-                  style: const TextStyle(fontSize: 12, color: _primaryBlue, fontWeight: FontWeight.w600),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Xin chào $displayName',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: _textPrimary,
+                        ),
+                      ),
+                      const Text(
+                        'Tiếng Anh 6 • ERM-6',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: _primaryBlue,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
-            ),
-          ],
+            );
+          },
         ),
       )
           : null,
@@ -171,7 +222,6 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
             ),
           if (_currentIndex == 2) _buildBluePageHeader('Lộ trình cá nhân'),
           if (_currentIndex == 3) _buildBluePageHeader('Cá nhân'),
-
           Expanded(
             child: IndexedStack(
               index: _currentIndex,

@@ -108,6 +108,7 @@ export const LessonProgramService = {
       unitTitle: lesson.unit_title,
       title: lesson.title,
       orderIndex: lesson.order_index,
+      contents: lesson.contents ?? null,
       progressPercent: history ? Number(history.progress_percent) : 0,
       isCompleted: history ? Boolean(history.is_completed) : false,
       vocab,

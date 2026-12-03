@@ -45,6 +45,14 @@ app.use('/api/questions', questionRRoutes );
 import testRoutes from './modules/tests/test.route';
 app.use('/api/tests', testRoutes);
 
+// classes
+import classesRoutes from './modules/classes/classes.route';
+app.use('/api/classes', classesRoutes);
+
+// analytics
+import analyticsRoutes from './modules/analytics/analytics.route';
+app.use('/api/analytics', analyticsRoutes);
+
 // Handle 404 Not Found for undefined routes
 app.use((req: Request, res: Response) => {
   res.status(404).json({

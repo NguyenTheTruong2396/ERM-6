@@ -18,6 +18,7 @@ export interface ILesson {
   unit_id: number;
   title: string;
   order_index: number;
+  contents: any | null;
 }
 
 export interface ILearningHistory {

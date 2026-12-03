@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../services/lesson_service.dart';
+import '../services/test_service.dart';
 import '../widgets/unit_card_widget.dart';
 import 'lesson/unit_detail_screen.dart';
 import 'sgk_book_reader_screen.dart';
@@ -18,23 +20,59 @@ class StudentSgkScreen extends StatefulWidget {
 }
 
 class _StudentSgkScreenState extends State<StudentSgkScreen> {
-  // Bảng màu Tập 1 (Xanh dương bìa Tập 1)
   static const Color _vol1Primary = Color(0xFF1D54E8);
   static const Color _vol1GradientEnd = Color(0xFF02A9D8);
-
-  // Bảng màu Tập 2 (Sắc tím đồng bộ bìa sách Tập 2)
   static const Color _vol2Primary = Color(0xFF7E22CE);
   static const Color _vol2GradientEnd = Color(0xFFC048E8);
-
   static const Color _textPrimary = Color(0xFF0F172A);
   static const Color _textSecondary = Color(0xFF64748B);
 
   late final PageController _pageController;
+  bool _isLoading = true;
+  List _dbUnits = [];
+  Map<String, bool> _milestoneUnlocked = {};
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: widget.selectedVolume - 1);
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    final results = await Future.wait([
+      LessonService.getUnits(),
+      StudentTestService.getMilestones(),
+    ]);
+
+    if (!mounted) return;
+
+    final unitRes = results[0];
+    final milestoneRes = results[1];
+
+    final List parsedUnits = [];
+    if (unitRes['success'] == true && unitRes['data'] is List) {
+    for (final item in unitRes['data'] as List) {
+    if (item is Map<String, dynamic>) {
+    parsedUnits.add(item);
+    }
+    }
+    }
+
+    final Map<String, bool> unlockedMap = {};
+    if (milestoneRes['success'] == true && milestoneRes['data'] is List) {
+    for (final m in milestoneRes['data'] as List) {
+    if (m is Map<String, dynamic> && m['code'] != null) {
+    unlockedMap[m['code'].toString()] = m['isUnlocked'] == true;
+    }
+    }
+    }
+
+    setState(() {
+    _dbUnits = parsedUnits;
+    _milestoneUnlocked = unlockedMap;
+    _isLoading = false;
+    });
   }
 
   @override
@@ -58,66 +96,84 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
     super.dispose();
   }
 
+  Map<int, double> _buildProgressByUnitNumber() {
+    final map = <int, double>{};
+    for (final u in _dbUnits) {
+      final uNum = u['unitNumber'];
+      if (uNum is int) {
+        final total = (u['totalLessons'] as num?)?.toInt() ?? 0;
+        final done = (u['completedLessons'] as num?)?.toInt() ?? 0;
+        map[uNum] = total > 0 ? (done / total).clamp(0.0, 1.0) : 0.0;
+      }
+    }
+    return map;
+  }
+
+  Map<int, int> _buildIdByUnitNumber() {
+    final map = <int, int>{};
+    for (final u in _dbUnits) {
+      final uNum = u['unitNumber'];
+      final id = u['id'];
+      if (uNum is int && id is int) {
+        map[uNum] = id;
+      }
+    }
+    return map;
+  }
+
+  String _pageRangeForUnit(int? unitNumber, int dbId) {
+    const unitPages = {
+      1: 'Trang 6 - 15',
+      2: 'Trang 16 - 25',
+      3: 'Trang 26 - 35',
+      4: 'Trang 38 - 47',
+      5: 'Trang 48 - 57',
+      6: 'Trang 58 - 67',
+      7: 'Trang 6 - 15',
+      8: 'Trang 16 - 25',
+      9: 'Trang 26 - 35',
+      10: 'Trang 38 - 47',
+      11: 'Trang 48 - 57',
+      12: 'Trang 58 - 67',
+    };
+    if (unitNumber != null && unitPages.containsKey(unitNumber)) {
+      return unitPages[unitNumber]!;
+    }
+    if (dbId == 4) return 'Trang 36 - 37 • Yêu cầu hoàn thành Unit 1 - 3';
+    if (dbId == 8) return 'Trang 68 - 69 • Yêu cầu hoàn thành Unit 4 - 6';
+    if (dbId == 12) return 'Trang 36 - 37 • Yêu cầu hoàn thành Unit 7 - 9';
+    if (dbId == 16) return 'Trang 68 - 69 • Yêu cầu hoàn thành Unit 10 - 12';
+    return 'Chương trình Tiếng Anh 6';
+  }
+
+  String? _milestoneCodeForReviewId(int dbId) {
+    if (dbId == 4) return 'MILESTONE_1_3';
+    if (dbId == 8) return 'MILESTONE_4_6';
+    if (dbId == 12) return 'MILESTONE_7_9';
+    if (dbId == 16) return 'MILESTONE_10_12';
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    const volume1Items = [
-      {'type': 'unit', 'num': 1, 'title': 'Unit 1: My New School', 'page': 'Trang 6 - 15', 'progress': 1.0},
-      {'type': 'unit', 'num': 2, 'title': 'Unit 2: My House', 'page': 'Trang 16 - 25', 'progress': 0.75},
-      {'type': 'unit', 'num': 3, 'title': 'Unit 3: My Friends', 'page': 'Trang 26 - 35', 'progress': 0.35},
-      {
-        'type': 'review',
-        'num': 101,
-        'title': 'Review 1: Tổng ôn & Kiểm tra lộ trình',
-        'page': 'Trang 36 - 37 • Yêu cầu hoàn thành Unit 1 - 3',
-        'unlocked': false,
-      },
-      {'type': 'unit', 'num': 4, 'title': 'Unit 4: My Neighbourhood', 'page': 'Trang 38 - 47', 'progress': 0.0},
-      {'type': 'unit', 'num': 5, 'title': 'Unit 5: Natural Wonders of Viet Nam', 'page': 'Trang 48 - 57', 'progress': 0.0},
-      {'type': 'unit', 'num': 6, 'title': 'Unit 6: Our Tet Holiday', 'page': 'Trang 58 - 67', 'progress': 0.0},
-      {
-        'type': 'review',
-        'num': 102,
-        'title': 'Review 2: Tổng ôn & Cập nhật lộ trình',
-        'page': 'Trang 68 - 69 • Yêu cầu hoàn thành Unit 4 - 6',
-        'unlocked': false,
-      },
-    ];
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
 
-    const volume2Items = [
-      {'type': 'unit', 'num': 7, 'title': 'Unit 7: Television', 'page': 'Trang 6 - 15', 'progress': 0.0},
-      {'type': 'unit', 'num': 8, 'title': 'Unit 8: Sports and Games', 'page': 'Trang 16 - 25', 'progress': 0.0},
-      {'type': 'unit', 'num': 9, 'title': 'Unit 9: Cities of the World', 'page': 'Trang 26 - 35', 'progress': 0.0},
-      {
-        'type': 'review',
-        'num': 103,
-        'title': 'Review 3: Tổng ôn & Kiểm tra lộ trình',
-        'page': 'Trang 36 - 37 • Yêu cầu hoàn thành Unit 7 - 9',
-        'unlocked': false,
-      },
-      {'type': 'unit', 'num': 10, 'title': 'Unit 10: Our Houses in the Future', 'page': 'Trang 38 - 47', 'progress': 0.0},
-      {'type': 'unit', 'num': 11, 'title': 'Unit 11: Our Greener World', 'page': 'Trang 48 - 57', 'progress': 0.0},
-      {'type': 'unit', 'num': 12, 'title': 'Unit 12: Robots', 'page': 'Trang 58 - 67', 'progress': 0.0},
-      {
-        'type': 'review',
-        'num': 104,
-        'title': 'Review 4: Tổng ôn & Đánh giá cuối năm',
-        'page': 'Trang 68 - 69 • Yêu cầu hoàn thành Unit 10 - 12',
-        'unlocked': false,
-      },
-    ];
+    // Tập 1: id 1..8 (Unit 1..6 + Review 1, 2) | Tập 2: id 9..16 (Unit 7..12 + Review 3, 4)
+    final vol1Units = _dbUnits.where((u) => ((u['id'] as num?)?.toInt() ?? 0) <= 8).toList();
+    final vol2Units = _dbUnits.where((u) => ((u['id'] as num?)?.toInt() ?? 0) >= 9).toList();
 
     return PageView(
       controller: _pageController,
-      onPageChanged: (pageIndex) {
-        widget.onVolumeChanged(pageIndex + 1);
-      },
+      onPageChanged: (pageIndex) => widget.onVolumeChanged(pageIndex + 1),
       children: [
         _buildVolumePage(
           context: context,
           volume: 1,
           title: 'Tiếng Anh 6 - Tập 1',
           coverImage: 'assets/images/BiaSGK6_1.jpg',
-          items: volume1Items,
+          units: vol1Units,
           accentColor: _vol1Primary,
           gradientEndColor: _vol1GradientEnd,
         ),
@@ -126,7 +182,7 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
           volume: 2,
           title: 'Tiếng Anh 6 - Tập 2',
           coverImage: 'assets/images/BiaSGK6_2.jpg',
-          items: volume2Items,
+          units: vol2Units,
           accentColor: _vol2Primary,
           gradientEndColor: _vol2GradientEnd,
         ),
@@ -136,9 +192,11 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
 
   Widget _buildReviewCard({
     required BuildContext context,
+    required int unitId,
     required int reviewNum,
     required String title,
     required String subtitle,
+    required String? milestoneCode,
     required bool isUnlocked,
     required Color accentColor,
   }) {
@@ -154,13 +212,13 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: () {
+        onTap: () async {
           if (!isUnlocked) {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: const Text(
-                  'Em cần hoàn thành đủ 3 Unit phía trên để mở khóa bài Review & Kiểm tra lộ trình!',
+                  'Em cần hoàn thành đủ 3 Unit phía trên để mở khóa bài Review & Kiểm tra định kỳ!',
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 backgroundColor: const Color(0xFF334155),
@@ -170,15 +228,18 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
             );
             return;
           }
-          Navigator.push(
+          await Navigator.push(
             context,
             MaterialPageRoute(
               builder: (_) => UnitDetailScreen(
+                unitId: unitId,
                 unitNumber: reviewNum,
                 unitTitle: title,
+                milestoneCode: milestoneCode,
               ),
             ),
           );
+          _loadData();
         },
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -239,170 +300,197 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
     required int volume,
     required String title,
     required String coverImage,
-    required List items,
+    required List units,
     required Color accentColor,
     required Color gradientEndColor,
   }) {
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 115),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GestureDetector(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => SgkBookReaderScreen(
-                    volume: volume,
-                    initialPage: 0,
+    final progressMap = _buildProgressByUnitNumber();
+    final idMap = _buildIdByUnitNumber();
+
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 115),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GestureDetector(
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SgkBookReaderScreen(
+                      volume: volume,
+                      initialPage: 0,
+                      unitProgressMap: progressMap,
+                      unitIdByNumber: idMap,
+                    ),
                   ),
+                );
+                _loadData();
+              },
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: accentColor.withValues(alpha: 0.25)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accentColor.withValues(alpha: 0.08),
+                      blurRadius: 14,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-              );
-            },
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: accentColor.withValues(alpha: 0.25)),
-                boxShadow: [
-                  BoxShadow(
-                    color: accentColor.withValues(alpha: 0.08),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 66,
-                    child: AspectRatio(
-                      aspectRatio: 0.72,
-                      child: Stack(
-                        children: [
-                          Positioned(
-                            top: 3,
-                            bottom: 3,
-                            right: 0,
-                            left: 6,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 66,
+                      child: AspectRatio(
+                        aspectRatio: 0.72,
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              top: 3,
+                              bottom: 3,
+                              right: 0,
+                              left: 6,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F5F9),
+                                  borderRadius: const BorderRadius.only(
+                                    topRight: Radius.circular(8),
+                                    bottomRight: Radius.circular(8),
+                                  ),
+                                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              top: 0,
+                              bottom: 0,
+                              left: 0,
+                              right: 4,
+                              child: ClipRRect(
                                 borderRadius: const BorderRadius.only(
+                                  topLeft: Radius.circular(4),
+                                  bottomLeft: Radius.circular(4),
                                   topRight: Radius.circular(8),
                                   bottomRight: Radius.circular(8),
                                 ),
-                                border: Border.all(color: const Color(0xFFCBD5E1)),
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            top: 0,
-                            bottom: 0,
-                            left: 0,
-                            right: 4,
-                            child: ClipRRect(
-                              borderRadius: const BorderRadius.only(
-                                topLeft: Radius.circular(4),
-                                bottomLeft: Radius.circular(4),
-                                topRight: Radius.circular(8),
-                                bottomRight: Radius.circular(8),
-                              ),
-                              child: Image.asset(
-                                coverImage,
-                                fit: BoxFit.fill,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: _textPrimary),
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Icon(Icons.auto_stories_rounded, size: 15, color: accentColor),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Chạm để mở đọc toàn bộ sách',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: accentColor,
+                                child: Image.asset(coverImage, fit: BoxFit.fill),
                               ),
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: accentColor),
-                ],
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(Icons.auto_stories_rounded, size: 15, color: accentColor),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Chạm để mở đọc toàn bộ sách (72 trang)',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: accentColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: accentColor),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 20),
-
-          Text(
-            'Danh sách bài học Tập $volume (6 Unit & 2 Review)',
-            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
-          ),
-          const SizedBox(height: 12),
-
-          for (int i = 0; i < items.length; i++) ...[
-            Builder(
-              builder: (_) {
-                final item = items[i] as Map;
-                final isReview = item['type'] == 'review';
-
-                if (isReview) {
-                  return _buildReviewCard(
-                    context: context,
-                    reviewNum: item['num'] as int,
-                    title: item['title'].toString(),
-                    subtitle: item['page'].toString(),
-                    isUnlocked: item['unlocked'] == true,
-                    accentColor: accentColor,
-                  );
-                }
-
-                final unitNum = item['num'] as int;
-                final unitTitle = item['title'].toString();
-                return UnitCardWidget(
-                  unitNumber: unitNum,
-                  title: unitTitle,
-                  subtitle: item['page'].toString(),
-                  progress: item['progress'] as double,
-                  accentColor: accentColor,
-                  gradientEndColor: gradientEndColor,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => UnitDetailScreen(
-                          unitNumber: unitNum,
-                          unitTitle: unitTitle,
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
+            const SizedBox(height: 20),
+            Text(
+              'Danh sách bài học Tập $volume (6 Unit & 2 Review)',
+              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
             ),
+            const SizedBox(height: 12),
+            if (units.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Text(
+                  'Chưa tải được danh sách bài học. Kéo xuống để thử lại.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _textSecondary, fontWeight: FontWeight.w600),
+                ),
+              ),
+            for (final u in units) ...[
+              Builder(
+                builder: (_) {
+                  final dbId = (u['id'] as num).toInt();
+                  final unitNumber = u['unitNumber'] as int?;
+                  final unitTitle = u['title']?.toString() ?? 'Unit';
+                  final totalLessons = (u['totalLessons'] as num?)?.toInt() ?? 0;
+                  final completedLessons = (u['completedLessons'] as num?)?.toInt() ?? 0;
+                  final isReview = unitNumber == null;
+
+                  if (isReview) {
+                    final mCode = _milestoneCodeForReviewId(dbId);
+                    final unlocked = mCode != null && (_milestoneUnlocked[mCode] == true);
+                    return _buildReviewCard(
+                      context: context,
+                      unitId: dbId,
+                      reviewNum: 100 + (dbId ~/ 4),
+                      title: unitTitle,
+                      subtitle: _pageRangeForUnit(null, dbId),
+                      milestoneCode: mCode,
+                      isUnlocked: unlocked,
+                      accentColor: accentColor,
+                    );
+                  }
+
+                  final progress = totalLessons > 0 ? (completedLessons / totalLessons).clamp(0.0, 1.0) : 0.0;
+                  final pageText = _pageRangeForUnit(unitNumber, dbId);
+                  return UnitCardWidget(
+                    unitNumber: unitNumber,
+                    title: unitTitle,
+                    subtitle: '$pageText • Hoàn thành $completedLessons/$totalLessons bài',
+                    progress: progress,
+                    accentColor: accentColor,
+                    gradientEndColor: gradientEndColor,
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => UnitDetailScreen(
+                            unitId: dbId,
+                            unitNumber: unitNumber,
+                            unitTitle: unitTitle,
+                          ),
+                        ),
+                      );
+                      _loadData();
+                    },
+                  );
+                },
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
