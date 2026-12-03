@@ -52,7 +52,7 @@ app.use('/api/classes', classesRoutes);
 // analytics
 import analyticsRoutes from './modules/analytics/analytics.route';
 app.use('/api/analytics', analyticsRoutes);
-=======
+
 // submissions
 import submissionRoutes from './modules/submissions/submission.route';
 app.use('/api/submissions', submissionRoutes);

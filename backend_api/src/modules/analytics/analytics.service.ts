@@ -491,6 +491,23 @@ export const AnalyticsService = {
     const totalLessons = Number(data.lessonStats.total_lessons ?? 0);
     const completedLessons = Number(data.lessonStats.completed_lessons ?? 0);
 
+    const unitProgress = (data.unitProgressRows || []).map((u: any) => {
+      const total = Number(u.total_lessons ?? 0);
+      const completed = Number(u.completed_lessons ?? 0);
+      const isCompleted = total > 0 && completed >= total;
+      return {
+        unitId: Number(u.unit_id),
+        unitNumber: Number(u.unit_number),
+        unitTitle: u.unit_title,
+        totalLessons: total,
+        completedLessons: completed,
+        progressPercent: total > 0 ? round((completed / total) * 100, 1) : 0,
+        isCompleted,
+      };
+    });
+    const totalUnits = unitProgress.length;
+    const completedUnits = unitProgress.filter((u: any) => u.isCompleted).length;
+
     const kcMasteries: StudentKcDetailDTO[] = data.kcRows.map((r: any) => {
       const score = Number(r.mastery_score ?? 0);
       return {
@@ -541,11 +558,14 @@ export const AnalyticsService = {
         highestScore: Number(data.examSummary.highest_score ?? 0),
         completedLessons,
         totalLessons,
+        completedUnits,
+        totalUnits,
         lessonCompletionRate:
           totalLessons > 0 ? round((completedLessons / totalLessons) * 100, 1) : 0,
         overallKcMasteryPercent: round(overallKcMastery * 100, 1),
         masteryThreshold,
       },
+      unitProgress,
       skillBreakdown,
       kcMasteries,
       knowledgeGaps,

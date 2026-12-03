@@ -3,6 +3,11 @@ import '../../../core/services/auth_service.dart';
 import '../../../core/services/family_service.dart';
 import '../../../core/services/user_service.dart';
 import '../../../core/utils/logout_helper.dart';
+import '../services/analytics_service.dart';
+import '../services/class_service.dart';
+import '../services/lesson_service.dart';
+import 'exam/exam_history_screen.dart';
+import 'knowledge_analytics_screen.dart';
 import 'student_account_detail_screen.dart';
 
 class StudentProfileScreen extends StatefulWidget {
@@ -36,6 +41,11 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   late bool _isSchool;
   List _linkedParents = [];
 
+  int _completedUnits = 0;
+  int _totalUnits = 12;
+  double _averageScore = 0;
+  int _totalExamsTaken = 0;
+
   @override
   void initState() {
     super.initState();
@@ -50,7 +60,68 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     await Future.wait([
       _fetchLatestProfile(),
       _fetchLinkedParents(),
+      _fetchStudentClass(),
+      _fetchStats(),
     ]);
+  }
+
+  Future<void> _fetchStudentClass() async {
+    final res = await StudentClassService.getMyClass();
+    if (!mounted) return;
+    if (res['success'] == true && res['data'] is Map<String, dynamic>) {
+      final d = res['data'] as Map<String, dynamic>;
+      final name = d['name']?.toString().trim() ?? '';
+      final schoolYear = d['schoolYear']?.toString().trim() ?? '';
+      if (name.isNotEmpty) {
+        setState(() {
+          _isSchool = true;
+          _className = schoolYear.isNotEmpty ? '$name ($schoolYear)' : name;
+        });
+      }
+    }
+  }
+
+  Future<void> _fetchStats() async {
+    final results = await Future.wait([
+      LessonService.getUnits(),
+      StudentAnalyticsService.getMyKnowledge(),
+    ]);
+    if (!mounted) return;
+
+    final unitsRes = results[0];
+    final analyticsRes = results[1];
+
+    int completedUnits = 0;
+    int totalUnits = 0;
+    if (unitsRes['success'] == true && unitsRes['data'] is List) {
+      for (final u in unitsRes['data'] as List) {
+        if (u is Map<String, dynamic> && u['unitNumber'] != null) {
+          totalUnits++;
+          final total = (u['totalLessons'] as num?)?.toInt() ?? 0;
+          final done = (u['completedLessons'] as num?)?.toInt() ?? 0;
+          if (total > 0 && done >= total) {
+            completedUnits++;
+          }
+        }
+      }
+    }
+
+    double avgScore = _averageScore;
+    int totalExams = _totalExamsTaken;
+    if (analyticsRes['success'] == true && analyticsRes['data'] is Map<String, dynamic>) {
+      final summary = analyticsRes['data']['summary'];
+      if (summary is Map<String, dynamic>) {
+        avgScore = (summary['averageScore'] as num?)?.toDouble() ?? 0;
+        totalExams = (summary['totalExamsTaken'] as num?)?.toInt() ?? 0;
+      }
+    }
+
+    setState(() {
+      _completedUnits = completedUnits;
+      if (totalUnits > 0) _totalUnits = totalUnits;
+      _averageScore = avgScore;
+      _totalExamsTaken = totalExams;
+    });
   }
 
   void _applyUserMap(Map<String, dynamic>? user) {
@@ -354,7 +425,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 Expanded(
                   child: _buildStatCard(
                     'Unit hoàn thành',
-                    '2 / 12',
+                    '$_completedUnits / $_totalUnits',
                     Icons.check_circle_rounded,
                     const Color(0xFF047857),
                   ),
@@ -363,12 +434,36 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 Expanded(
                   child: _buildStatCard(
                     'Điểm trung bình',
-                    '8.5',
+                    _totalExamsTaken > 0 ? _averageScore.toStringAsFixed(1) : '--',
                     Icons.star_rounded,
                     const Color(0xFFD97706),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 16),
+            _buildMenuActionCard(
+              icon: Icons.history_edu_rounded,
+              color: _primaryBlue,
+              title: 'Lịch sử bài kiểm tra',
+              subtitle: _totalExamsTaken > 0
+                  ? 'Xem lại $_totalExamsTaken bài đã nộp & đáp án chi tiết'
+                  : 'Xem các bài kiểm tra định kỳ đã hoàn thành',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ExamHistoryScreen()),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _buildMenuActionCard(
+              icon: Icons.analytics_rounded,
+              color: const Color(0xFF0284C7),
+              title: 'Phân tích kiến thức (KC)',
+              subtitle: 'Theo dõi mức độ thành thạo & lỗ hổng kiến thức',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const KnowledgeAnalyticsScreen()),
+              ),
             ),
             const SizedBox(height: 20),
             OutlinedButton.icon(
@@ -418,6 +513,58 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildMenuActionCard({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textPrimary),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(fontSize: 12, color: _textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: _textSecondary),
+          ],
+        ),
+      ),
     );
   }
 

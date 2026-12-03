@@ -37,6 +37,25 @@ export const LessonProgramController = {
     }
   },
 
+  // ── GET /api/lesson_program/units/:unitId/grammar ─────────────────────────
+
+  async getGrammarByUnit(req: Request, res: Response): Promise<void> {
+    try {
+      const unitId = Number(req.params.unitId);
+
+      if (!Number.isInteger(unitId) || unitId <= 0) {
+        res.status(400).json({ success: false, message: 'unitId không hợp lệ.' });
+        return;
+      }
+
+      const grammar = await LessonProgramService.getGrammarByUnit(unitId);
+      res.status(200).json({ success: true, data: grammar });
+    } catch (error: any) {
+      console.error('[LessonProgram.getGrammarByUnit]:', error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
   // ── GET /api/lesson-program/lessons/:lessonId ─────────────────────────────
 
   async getLessonDetail(req: Request, res: Response): Promise<void> {

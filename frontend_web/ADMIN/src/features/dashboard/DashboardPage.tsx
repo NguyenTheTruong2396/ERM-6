@@ -1,125 +1,190 @@
-import React from 'react';
-import { Users, GraduationCap, BookOpen, FileCheck, ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Users, GraduationCap, BookOpen, HelpCircle, ArrowUpRight, AlertTriangle, Loader2
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { adminApiService } from '../../services/adminApiService';
+import { userService } from '../../services/userService';
 
 export const DashboardPage: React.FC = () => {
+  const [loading, setLoading] = useState(true);
+  const [overview, setOverview] = useState<any>(null);
+  const [scoreDist, setScoreDist] = useState<any>(null);
+  const [gaps, setGaps] = useState<any[]>([]);
+  const [studentCount, setStudentCount] = useState(0);
+  const [teacherCount, setTeacherCount] = useState(0);
+  const [questionCount, setQuestionCount] = useState(0);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      setLoading(true);
+      const [ovRes, sdRes, gapRes, stRes, tcRes, qRes] = await Promise.all([
+        adminApiService.getOverview(),
+        adminApiService.getScoreDistribution(),
+        adminApiService.getKnowledgeGaps({ limit: 5 }),
+        userService.getUsersByRole(3),
+        userService.getUsersByRole(2),
+        adminApiService.getQuestions({ page: 1, limit: 1 }),
+      ]);
+      if (!mounted) return;
+      if (ovRes.success) setOverview(ovRes.data);
+      if (sdRes.success) setScoreDist(sdRes.data);
+      if (gapRes.success && gapRes.data?.items) setGaps(gapRes.data.items);
+      if (stRes.success && Array.isArray(stRes.data)) setStudentCount(stRes.data.length);
+      if (tcRes.success && Array.isArray(tcRes.data)) setTeacherCount(tcRes.data.length);
+      if (qRes.success && qRes.pagination) setQuestionCount(qRes.pagination.total ?? 0);
+      setLoading(false);
+    };
+    load();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const summary = overview?.summary || {};
+  const unitProgress: any[] = overview?.unitProgress || [];
+  const gradeBands = scoreDist?.gradeBands || {};
+
   return (
     <div className="space-y-6">
-      
-      {/* Title */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">Dashboard Tổng quan</h1>
-        </div>
-        <div className="text-xs text-slate-400">
-          Cập nhật: {new Date().toLocaleDateString('vi-VN')}
-        </div>
+        <h1 className="text-2xl font-semibold text-slate-900 tracking-tight">Dashboard Tổng quan</h1>
+        <div className="text-xs text-slate-400">Cập nhật: {new Date().toLocaleDateString('vi-VN')}</div>
       </div>
 
-      {/* Metrics Row (4 Cards) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-4 sm:p-5 rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-medium">Tổng học sinh</span>
-            <Users className="w-4 h-4 stroke-[1.5]" />
-          </div>
-          <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-2 tracking-tight">1,180</div>
+      {loading ? (
+        <div className="flex items-center justify-center py-20 text-slate-500 gap-2 text-xs font-medium">
+          <Loader2 className="w-5 h-5 animate-spin text-slate-700" />
+          <span>Đang đồng bộ số liệu toàn trường từ Backend...</span>
         </div>
-
-        <div className="bg-white p-4 sm:p-5 rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-medium">Giáo viên phụ trách</span>
-            <GraduationCap className="w-4 h-4 stroke-[1.5]" />
-          </div>
-          <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-2 tracking-tight">36</div>
-        </div>
-
-        <div className="bg-white p-4 sm:p-5 rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-medium">Số Unit SGK 6</span>
-            <BookOpen className="w-4 h-4 stroke-[1.5]" />
-          </div>
-          <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-2 tracking-tight">12 / 12</div>
-        </div>
-
-        <div className="bg-white p-4 sm:p-5 rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-medium">Đề kiểm tra sẵn sàng</span>
-            <FileCheck className="w-4 h-4 stroke-[1.5]" />
-          </div>
-          <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-2 tracking-tight">48 đề</div>
-        </div>
-      </div>
-
-      {/* Two Column Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Progress Overview */}
-        <div className="lg:col-span-2 bg-white border border-slate-200/80 rounded-lg p-6 shadow-[0_1px_2px_rgba(0,0,0,0.02)] space-y-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">Tiến độ hoàn thành 12 Unit SGK toàn trường</h3>
-            </div>
-            <Link to="/admin/curriculum" className="text-xs text-slate-600 hover:text-slate-900 font-medium inline-flex items-center gap-1">
-              Xem chi tiết <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="space-y-3">
-            {[
-              { unit: 'Unit 1: My New School', percent: 92, students: 1085 },
-              { unit: 'Unit 2: My House', percent: 84, students: 991 },
-              { unit: 'Unit 3: My Friends', percent: 76, students: 896 },
-              { unit: 'Unit 4: My Neighbourhood', percent: 65, students: 767 },
-              { unit: 'Unit 5: Natural Wonders of Viet Nam', percent: 48, students: 566 },
-            ].map(item => (
-              <div key={item.unit} className="space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="font-medium text-slate-700">{item.unit}</span>
-                  <span className="text-slate-500">{item.students} HS ({item.percent}%)</span>
-                </div>
-                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                  <div className="bg-slate-900 h-2 rounded-full" style={{ width: `${item.percent}%` }}></div>
-                </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="bg-white p-4 sm:p-5 rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <div className="flex items-center justify-between text-slate-500">
+                <span className="text-xs font-medium">Tổng học sinh</span>
+                <Users className="w-4 h-4 stroke-[1.5]" />
               </div>
-            ))}
-          </div>
-        </div>
+              <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-2 tracking-tight">
+                {studentCount || summary.totalStudents || 0}
+              </div>
+            </div>
 
-        {/* Quick Actions & AI Status */}
-        <div className="bg-white border border-slate-200/80 rounded-lg p-6 shadow-[0_1px_2px_rgba(0,0,0,0.02)] flex flex-col justify-between space-y-4">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 mb-3">Tác vụ nhanh</h3>
-            <div className="space-y-2 text-xs">
-              <Link to="/admin/users/students" className="block p-3 rounded-lg border border-slate-200/80 hover:bg-slate-50 transition-colors">
-                <div className="font-semibold text-slate-800">Nhập học sinh từ Excel</div>
-                <div className="text-slate-400 mt-0.5">Thêm học sinh khối 6 hàng loạt</div>
-              </Link>
-              <Link to="/admin/exams" className="block p-3 rounded-lg border border-slate-200/80 hover:bg-slate-50 transition-colors">
-                <div className="font-semibold text-slate-800">Sinh đề thi tự động</div>
-                <div className="text-slate-400 mt-0.5">Tạo đề Unit Test theo ma trận tỷ lệ</div>
-              </Link>
-              <Link to="/admin/questions" className="block p-3 rounded-lg border border-slate-200/80 hover:bg-slate-50 transition-colors">
-                <div className="font-semibold text-slate-800">Soạn câu hỏi mới</div>
-                <div className="text-slate-400 mt-0.5">Gắn thẻ kiến thức (KC Tag)</div>
-              </Link>
+            <div className="bg-white p-4 sm:p-5 rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <div className="flex items-center justify-between text-slate-500">
+                <span className="text-xs font-medium">Giáo viên & Lớp học</span>
+                <GraduationCap className="w-4 h-4 stroke-[1.5]" />
+              </div>
+              <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-2 tracking-tight">
+                {teacherCount} GV • {summary.totalClasses ?? 0} Lớp
+              </div>
+            </div>
+
+            <div className="bg-white p-4 sm:p-5 rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <div className="flex items-center justify-between text-slate-500">
+                <span className="text-xs font-medium">Ngân hàng câu hỏi</span>
+                <HelpCircle className="w-4 h-4 stroke-[1.5]" />
+              </div>
+              <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-2 tracking-tight">
+                {questionCount} câu
+              </div>
+            </div>
+
+            <div className="bg-white p-4 sm:p-5 rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <div className="flex items-center justify-between text-slate-500">
+                <span className="text-xs font-medium">Điểm kiểm tra TB</span>
+                <BookOpen className="w-4 h-4 stroke-[1.5]" />
+              </div>
+              <div className="text-xl sm:text-2xl font-semibold text-slate-900 mt-2 tracking-tight">
+                {Number(summary.averageScore ?? 0).toFixed(1)} đ{' '}
+                <span className="text-xs font-normal text-slate-400">({summary.totalExamsTaken ?? 0} lượt)</span>
+              </div>
             </div>
           </div>
 
-          <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 text-xs">
-            <div className="flex items-center gap-1.5 font-semibold text-slate-800 mb-1">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              Động cơ AI Knowledge Tracing
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 bg-white border border-slate-200/80 rounded-lg p-6 shadow-[0_1px_2px_rgba(0,0,0,0.02)] space-y-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-900">Tiến độ học tập các Unit toàn trường</h3>
+                <Link to="/admin/classes" className="text-xs text-slate-600 hover:text-slate-900 font-medium inline-flex items-center gap-1">
+                  Xem lớp học <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              {unitProgress.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">Chưa có dữ liệu tiến độ bài học.</div>
+              ) : (
+                <div className="space-y-3">
+                  {unitProgress.slice(0, 8).map((item) => (
+                    <div key={item.unitId} className="space-y-1">
+                      <div className="flex justify-between text-xs">
+                        <span className="font-medium text-slate-700">
+                          {item.unitNumber ? `Unit ${item.unitNumber}: ${item.unitTitle}` : item.unitTitle}
+                        </span>
+                        <span className="text-slate-500">
+                          {item.completedStudentsCount} HS hoàn thành ({Math.round(item.completionRate ?? 0)}%)
+                        </span>
+                      </div>
+                      <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                        <div
+                          className="bg-slate-900 h-2 rounded-full"
+                          style={{ width: `${Math.min(100, item.completionRate ?? 0)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-              Thuật toán Rule-based đang tự động phân tích điểm yếu học sinh và cập nhật độ thành thạo theo từng Unit.
-            </p>
+
+            <div className="bg-white border border-slate-200/80 rounded-lg p-6 shadow-[0_1px_2px_rgba(0,0,0,0.02)] space-y-4">
+              <h3 className="text-sm font-semibold text-slate-900">Phổ điểm kiểm tra</h3>
+              <div className="space-y-2.5 text-xs">
+                {[
+                  { label: 'Giỏi (8.0 - 10)', val: gradeBands.excellent },
+                  { label: 'Khá (6.5 - 7.9)', val: gradeBands.good },
+                  { label: 'Trung bình (5.0 - 6.4)', val: gradeBands.average },
+                  { label: 'Yếu (< 5.0)', val: gradeBands.weak },
+                ].map((b) => (
+                  <div key={b.label} className="flex justify-between items-center py-1.5 border-b border-slate-100 last:border-0">
+                    <span className="text-slate-600 font-medium">{b.label}</span>
+                    <span className="font-semibold text-slate-900">
+                      {b.val?.count ?? 0} lượt ({Math.round(b.val?.percentage ?? 0)}%)
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-3 border-t border-slate-100">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-semibold text-slate-900 inline-flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                    Top lỗ hổng kiến thức
+                  </span>
+                  <Link to="/admin/ai-roadmap/students" className="text-[11px] font-medium text-sky-600 hover:underline">
+                    Lộ trình AI
+                  </Link>
+                </div>
+                {gaps.length === 0 ? (
+                  <div className="text-xs text-slate-400">Chưa phát sinh lỗ hổng kiến thức.</div>
+                ) : (
+                  <div className="space-y-2">
+                    {gaps.slice(0, 3).map((g) => (
+                      <div key={g.kcId} className="p-2.5 rounded-md bg-slate-50 border border-slate-100 text-xs">
+                        <div className="font-semibold text-slate-800 truncate">{g.kcName}</div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {g.affectedStudentCount}/{g.totalStudents} HS yếu ({Number(g.failRate ?? 0).toFixed(0)}%)
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-
-      </div>
-
+        </>
+      )}
     </div>
   );
 };
-

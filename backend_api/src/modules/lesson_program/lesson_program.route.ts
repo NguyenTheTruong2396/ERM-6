@@ -13,6 +13,9 @@ router.get('/units', LessonProgramController.getUnits);
 // 2. Lấy danh sách bài học theo Unit (kèm trạng thái mở khóa)
 router.get('/units/:unitId/lessons', LessonProgramController.getLessonsByUnit);
 
+// 2b. Lấy toàn bộ chuyên đề ngữ pháp tham khảo theo Unit (không khóa theo tiến độ bài)
+router.get('/units/:unitId/grammar', LessonProgramController.getGrammarByUnit);
+
 // 3. Lấy chi tiết bài học (vocab, grammar, answer_book)
 router.get('/lessons/:lessonId', LessonProgramController.getLessonDetail);
 

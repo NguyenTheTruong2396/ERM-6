@@ -101,8 +101,11 @@ class LessonService {
   /// 1. GET /api/lesson-program/units
   static Future<JsonMap> getUnits() => _get('/units');
 
-  /// 2. GET /api/lesson-program/units/:unitId/lessons
+  /// 2. GET /api/lesson_program/units/:unitId/lessons
   static Future<JsonMap> getLessonsByUnit(int unitId) => _get('/units/$unitId/lessons');
+
+  /// 2b. GET /api/lesson_program/units/:unitId/grammar
+  static Future<JsonMap> getGrammarByUnit(int unitId) => _get('/units/$unitId/grammar');
 
   /// 3. GET /api/lesson-program/lessons/:lessonId
   static Future<JsonMap> getLessonDetail(int lessonId) => _get('/lessons/$lessonId');

@@ -70,13 +70,14 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
   }
 
   Future<void> _openGrammar() async {
-    if (_lessons.length < 2) return;
-    final int grammarLessonId = (_lessons[1]['id'] as num).toInt();
+    if (_lessons.isEmpty) return;
+    final int grammarLessonId = (_lessons.length >= 2 ? _lessons[1]['id'] : _lessons[0]['id']) as int;
     await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => GrammarLessonScreen(
           lessonId: grammarLessonId,
+          unitId: widget.unitId,
           unitTitle: 'Ngữ pháp • ${widget.unitTitle}',
         ),
       ),
@@ -115,6 +116,33 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
       ),
     );
     _loadLessons();
+  }
+
+  int _initialBookPageForUnit() {
+    const unitStartPages = {
+      1: 6,
+      2: 16,
+      3: 26,
+      4: 38,
+      5: 48,
+      6: 58,
+      7: 6,
+      8: 16,
+      9: 26,
+      10: 38,
+      11: 48,
+      12: 58,
+    };
+    if (unitStartPages.containsKey(widget.unitNumber)) {
+      return unitStartPages[widget.unitNumber]!;
+    }
+    if (widget.unitId == 4 || widget.unitId == 12 || widget.unitNumber == 13 || widget.unitNumber == 15 || widget.unitNumber == 101 || widget.unitNumber == 103) {
+      return 36;
+    }
+    if (widget.unitId == 8 || widget.unitId == 16 || widget.unitNumber == 14 || widget.unitNumber == 16 || widget.unitNumber == 102 || widget.unitNumber == 104) {
+      return 68;
+    }
+    return 6;
   }
 
   String _resolvedMilestoneCode() {
@@ -225,7 +253,7 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
                 MaterialPageRoute(
                   builder: (_) => SgkBookReaderScreen(
                     volume: isVol1 ? 1 : 2,
-                    initialPage: 6,
+                    initialPage: _initialBookPageForUnit(),
                   ),
                 ),
               );
@@ -401,37 +429,39 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
                   },
                 ),
               ],
-              const SizedBox(height: 10),
-              const Text(
-                'Bài kiểm tra định kỳ (Ngân hàng đề 50 câu)',
-                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
-              ),
-              const SizedBox(height: 10),
-              ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => UnitTestScreen(
-                        unitTitle: widget.unitTitle,
-                        milestoneCode: _resolvedMilestoneCode(),
+              if (widget.milestoneCode != null || widget.unitNumber > 12) ...[
+                const SizedBox(height: 10),
+                const Text(
+                  'Bài kiểm tra định kỳ (Ngân hàng đề 50 câu)',
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => UnitTestScreen(
+                          unitTitle: widget.unitTitle,
+                          milestoneCode: _resolvedMilestoneCode(),
+                        ),
                       ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.quiz_rounded, size: 20),
-                label: const Text(
-                  'Làm bài kiểm tra tổng hợp',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                    );
+                  },
+                  icon: const Icon(Icons.quiz_rounded, size: 20),
+                  label: const Text(
+                    'Làm bài kiểm tra tổng hợp',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF059669),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    elevation: 0,
+                  ),
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF059669),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  elevation: 0,
-                ),
-              ),
+              ],
             ],
           ),
         ),

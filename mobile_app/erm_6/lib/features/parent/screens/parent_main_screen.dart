@@ -3,7 +3,6 @@ import '../../../core/services/family_service.dart';
 import '../widgets/child_selector_sheet.dart';
 import 'child_progress_screen.dart';
 import 'parent_dashboard_screen.dart';
-import 'parent_notifications_screen.dart';
 import 'parent_profile_screen.dart';
 
 class ParentMainScreen extends StatefulWidget {
@@ -154,7 +153,9 @@ class _ParentMainScreenState extends State<ParentMainScreen> {
         ),
       )
           : _buildEmptyOrLoadingState(),
-      hasChildren ? const ChildProgressScreen() : _buildEmptyOrLoadingState(),
+      hasChildren
+          ? ChildProgressScreen(activeChild: activeChild!)
+          : _buildEmptyOrLoadingState(),
       ParentProfileScreen(
         phoneNumber: widget.phoneNumber,
         childrenList: _childrenList,
@@ -215,19 +216,6 @@ class _ParentMainScreenState extends State<ParentMainScreen> {
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined, color: _textPrimary),
-            tooltip: 'Thông báo tức thì',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ParentNotificationsScreen()),
-              );
-            },
-          ),
-          const SizedBox(width: 6),
-        ],
       ),
       body: IndexedStack(
         index: _currentIndex,
