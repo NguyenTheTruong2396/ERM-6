@@ -1,5 +1,5 @@
 import React from 'react';
-import { Menu, Bell, LogOut, ExternalLink } from 'lucide-react';
+import { Menu, LogOut } from 'lucide-react';
 
 interface HeaderProps {
   onToggleMobile: () => void;
@@ -53,30 +53,6 @@ export const Header: React.FC<HeaderProps> = ({ onToggleMobile }) => {
 
       {/* Header Actions */}
       <div className="flex items-center gap-3">
-        {/* Nút chuyển nhanh sang Cổng Giáo viên */}
-        <a
-          href={`${TEACHER_PORTAL_URL}/teacher/dashboard`}
-          className="text-xs text-sky-600 hover:text-sky-800 flex items-center gap-1 font-semibold px-2.5 py-1.5 rounded-lg hover:bg-sky-50 border border-sky-200 transition-colors hidden sm:flex"
-          title="Mở Cổng Giáo viên"
-        >
-          <span>Cổng Giáo viên</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </a>
-
-        {/* Chuông thông báo hiệu ứng radar màu xanh lá nhấp nháy */}
-        <button
-          className="relative p-2 text-slate-600 hover:text-slate-900 rounded-md hover:bg-slate-50 transition-colors"
-          title="Có thông báo mới"
-        >
-          <Bell className="w-4 h-4 stroke-[1.5]" />
-          <span className="flex h-2.5 w-2.5 absolute top-1.5 right-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white"></span>
-          </span>
-        </button>
-
-        <div className="h-4 w-px bg-slate-200"></div>
-
         {/* Thông tin Quản trị viên */}
         <div className="flex items-center gap-2 pl-1" title={adminEmail}>
           <div className="w-8 h-8 rounded-full bg-sky-600 text-white font-bold text-xs flex items-center justify-center border border-sky-700 shadow-sm">

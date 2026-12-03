@@ -3,11 +3,13 @@ import '../../services/lesson_service.dart';
 
 class GrammarLessonScreen extends StatefulWidget {
   final int lessonId;
+  final int? unitId;
   final String unitTitle;
 
   const GrammarLessonScreen({
     super.key,
     required this.lessonId,
+    this.unitId,
     required this.unitTitle,
   });
 
@@ -21,7 +23,6 @@ class _GrammarLessonScreenState extends State<GrammarLessonScreen> {
   static const Color _textSecondary = Color(0xFF64748B);
 
   bool _isLoading = true;
-  bool _isCompleting = false;
   List _grammarList = [];
 
   @override
@@ -32,22 +33,35 @@ class _GrammarLessonScreenState extends State<GrammarLessonScreen> {
 
   Future<void> _loadDetail() async {
     setState(() => _isLoading = true);
-    final res = await LessonService.getLessonDetail(widget.lessonId);
-    if (!mounted) return;
 
     final List gList = [];
-    if (res['success'] == true && res['data'] is Map<String, dynamic>) {
-    final data = res['data'] as Map<String, dynamic>;
-    if (data['grammar'] is List) {
-    for (final g in data['grammar'] as List) {
-    if (g is Map<String, dynamic>) gList.add(g);
+
+    if (widget.unitId != null) {
+      final unitRes = await LessonService.getGrammarByUnit(widget.unitId!);
+      if (!mounted) return;
+      if (unitRes['success'] == true && unitRes['data'] is List) {
+        for (final g in unitRes['data'] as List) {
+          if (g is Map<String, dynamic>) gList.add(g);
+        }
+      }
     }
-    }
+
+    if (gList.isEmpty) {
+      final res = await LessonService.getLessonDetail(widget.lessonId);
+      if (!mounted) return;
+      if (res['success'] == true && res['data'] is Map<String, dynamic>) {
+        final data = res['data'] as Map<String, dynamic>;
+        if (data['grammar'] is List) {
+          for (final g in data['grammar'] as List) {
+            if (g is Map<String, dynamic>) gList.add(g);
+          }
+        }
+      }
     }
 
     setState(() {
-    _grammarList = gList;
-    _isLoading = false;
+      _grammarList = gList;
+      _isLoading = false;
     });
   }
 
@@ -73,160 +87,131 @@ class _GrammarLessonScreenState extends State<GrammarLessonScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _grammarList.isEmpty
-          ? Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Chưa tải được dữ liệu ngữ pháp.',
-              style: TextStyle(fontSize: 14, color: _textSecondary, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              onPressed: _loadDetail,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Tải lại'),
-            ),
-          ],
-        ),
-      )
-          : SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final g in _grammarList) ...[
-              Builder(
-                builder: (_) {
-                  final title = g['title']?.toString() ?? 'Chuyên đề ngữ pháp';
-                  final summary = g['ruleSummary']?.toString().trim() ?? '';
-                  final formula = g['formula']?.toString().trim() ?? '';
-                  final signals = g['signals']?.toString().trim() ?? '';
-                  final example = g['example']?.toString().trim() ?? '';
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Chưa tải được dữ liệu ngữ pháp.',
+                        style: TextStyle(fontSize: 14, color: _textSecondary, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton.icon(
+                        onPressed: _loadDetail,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Tải lại'),
+                      ),
+                    ],
+                  ),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final g in _grammarList) ...[
+                        Builder(
+                          builder: (_) {
+                            final title = g['title']?.toString() ?? 'Chuyên đề ngữ pháp';
+                            final summary = g['ruleSummary']?.toString().trim() ?? '';
+                            final formula = g['formula']?.toString().trim() ?? '';
+                            final signals = g['signals']?.toString().trim() ?? '';
+                            final example = g['example']?.toString().trim() ?? '';
 
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: _primaryBlue.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: _primaryBlue,
-                            ),
-                          ),
-                        ),
-                        if (summary.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            summary,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: _textPrimary,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                        if (formula.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF0F7FF),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              formula,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: _primaryBlue,
-                                height: 1.5,
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 16),
+                              padding: const EdgeInsets.all(18),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
                               ),
-                            ),
-                          ),
-                        ],
-                        if (signals.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Dấu hiệu nhận biết:',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: _textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            signals,
-                            style: const TextStyle(fontSize: 13, color: _textSecondary, height: 1.4),
-                          ),
-                        ],
-                        if (example.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            'Ví dụ: $example',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontStyle: FontStyle.italic,
-                              color: _textPrimary,
-                            ),
-                          ),
-                        ],
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: _primaryBlue.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      title,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: _primaryBlue,
+                                      ),
+                                    ),
+                                  ),
+                                  if (summary.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      summary,
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: _textPrimary,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ],
+                                  if (formula.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF0F7FF),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        formula,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: _primaryBlue,
+                                          height: 1.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  if (signals.isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    const Text(
+                                      'Dấu hiệu nhận biết:',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: _textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      signals,
+                                      style: const TextStyle(fontSize: 13, color: _textSecondary, height: 1.4),
+                                    ),
+                                  ],
+                                  if (example.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      'Ví dụ: $example',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontStyle: FontStyle.italic,
+                                        color: _textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                       ],
-                    ),
-                  );
-                },
-              ),
-            ],
-            const SizedBox(height: 8),
-            ElevatedButton.icon(
-              onPressed: _isCompleting
-                  ? null
-                  : () async {
-                setState(() => _isCompleting = true);
-                await LessonService.updateProgress(widget.lessonId, 100);
-                if (context.mounted && Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                }
-              },
-              icon: _isCompleting
-                  ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-              )
-                  : const Icon(Icons.check_circle_rounded),
-              label: Text(
-                _isCompleting ? 'Đang lưu tiến độ...' : 'Hoàn thành bài ngữ pháp',
-                style: const TextStyle(fontWeight: FontWeight.w900),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF059669),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-            ),
-          ],
-        ),
-      ),
+                    ],
+                  ),
+                ),
     );
   }
 }

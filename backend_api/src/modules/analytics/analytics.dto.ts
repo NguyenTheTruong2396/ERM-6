@@ -239,6 +239,16 @@ export interface StudentRecentExamDTO {
   submittedAt: Date;
 }
 
+export interface StudentUnitProgressDTO {
+  unitId: number;
+  unitNumber: number;
+  unitTitle: string;
+  totalLessons: number;
+  completedLessons: number;
+  progressPercent: number;
+  isCompleted: boolean;
+}
+
 export interface StudentAnalyticsResponseDTO {
   student: {
     id: number;
@@ -254,10 +264,13 @@ export interface StudentAnalyticsResponseDTO {
     highestScore: number;
     completedLessons: number;
     totalLessons: number;
+    completedUnits: number;
+    totalUnits: number;
     lessonCompletionRate: number;
     overallKcMasteryPercent: number;
     masteryThreshold: number;
   };
+  unitProgress: StudentUnitProgressDTO[];
   skillBreakdown: SkillMasterySummaryDTO[];
   kcMasteries: StudentKcDetailDTO[];
   knowledgeGaps: StudentKcDetailDTO[];

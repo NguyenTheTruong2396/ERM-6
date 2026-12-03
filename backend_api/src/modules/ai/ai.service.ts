@@ -240,8 +240,8 @@ ${JSON.stringify(weakItems, null, 2)}
 
 Trả về JSON object có key là chuỗi kcId và value là mảng các bước học tập (mỗi phần tử gồm: step, actionType, title, description, targetSkill, estimatedMinutes).`;
 
-  const ollamaUrl = process.env.OLLAMA_URL;
-  const modelName = process.env.QWEN_MODEL;
+  const ollamaUrl = process.env.OLLAMA_URL || process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
+  const modelName = process.env.QWEN_MODEL || process.env.OLLAMA_MODEL;
 
   if (!ollamaUrl || !modelName) {
     throw new Error('AI_CONFIG_MISSING');

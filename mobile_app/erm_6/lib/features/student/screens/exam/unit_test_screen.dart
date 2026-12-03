@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../services/submission_service.dart';
 import '../../services/test_service.dart';
 import 'test_result_screen.dart';
 
@@ -28,6 +29,7 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
 
   int? _examId;
   String _examTitle = '';
+  int _initialSeconds = 2700;
   int _secondsLeft = 2700;
   Timer? _timer;
 
@@ -54,7 +56,8 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
       setState(() {
         _examId = (data['examId'] as num?)?.toInt();
         _examTitle = data['title']?.toString() ?? widget.unitTitle;
-        _secondsLeft = durationMin * 60;
+        _initialSeconds = durationMin * 60;
+        _secondsLeft = _initialSeconds;
         _questions = parsedQs;
         _isLoading = false;
       });
@@ -96,60 +99,128 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
     _timer?.cancel();
     setState(() => _isSubmitting = true);
 
+    final timeSpentSeconds = (_initialSeconds - _secondsLeft).clamp(0, _initialSeconds);
+    final List<Map<String, dynamic>> answersPayload = [];
+    for (final q in _questions) {
+      final qId = (q['questionId'] as num).toInt();
+      final val = _userAnswers[qId];
+      if (val is int) {
+        answersPayload.add({'questionId': qId, 'selectedOptionId': val});
+      } else if (val is String && val.trim().isNotEmpty) {
+        answersPayload.add({'questionId': qId, 'spokenText': val.trim()});
+      } else {
+        answersPayload.add({'questionId': qId});
+      }
+    }
+
+    // 1. Gửi bài lên POST /api/submissions để chấm điểm, lưu lịch sử & tạo lộ trình AI
+    final submitRes = await SubmissionService.submitExam(
+      examId: _examId!,
+      timeSpentSeconds: timeSpentSeconds,
+      answers: answersPayload,
+    );
+    if (!mounted) return;
+
+    if (submitRes['success'] == true && submitRes['data'] is Map<String, dynamic>) {
+      final data = submitRes['data'] as Map<String, dynamic>;
+      final details = data['details'] is List
+          ? (data['details'] as List).whereType<Map<String, dynamic>>().toList()
+          : <Map<String, dynamic>>[];
+      final savedRoadmap = data['savedRoadmap'] is List
+          ? (data['savedRoadmap'] as List).whereType<Map<String, dynamic>>().toList()
+          : <Map<String, dynamic>>[];
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TestResultScreen(
+            unitTitle: data['title']?.toString() ?? _examTitle,
+            correctCount: (data['totalCorrect'] as num?)?.toInt() ?? 0,
+            totalQuestions: (data['totalQuestions'] as num?)?.toInt() ?? _questions.length,
+            score: (data['score'] as num?)?.toDouble(),
+            passingScore: (data['passingScore'] as num?)?.toDouble(),
+            isPassed: data['isPassed'] as bool?,
+            timeSpentSeconds: (data['timeSpentSeconds'] as num?)?.toInt() ?? timeSpentSeconds,
+            reviewDetails: details,
+            savedRoadmap: savedRoadmap,
+          ),
+        ),
+      );
+      return;
+    }
+
+    // 2. Fallback nếu backend submission/Ollama gặp sự cố: lấy đáp án để học sinh vẫn xem được kết quả
     final ansRes = await StudentTestService.getAnswerKey(_examId!);
     if (!mounted) return;
 
-    final List answerItems = [];
+    final List<Map<String, dynamic>> answerItems = [];
     if (ansRes['success'] == true && ansRes['data'] is Map<String, dynamic>) {
-    final raw = ansRes['data']['answers'];
-    if (raw is List) {
-    for (final item in raw) {
-    if (item is Map<String, dynamic>) answerItems.add(item);
-    }
-    }
+      final raw = ansRes['data']['answers'];
+      if (raw is List) {
+        for (final item in raw) {
+          if (item is Map<String, dynamic>) answerItems.add(item);
+        }
+      }
     }
 
     int correctCount = 0;
-    final List reviewDetails = [];
+    final List<Map<String, dynamic>> reviewDetails = [];
 
     for (final q in _questions) {
-    final qId = (q['questionId'] as num).toInt();
-    final orderNum = (q['orderNumber'] as num).toInt();
-    final userAns = _userAnswers[qId];
-    final key = answerItems.firstWhere(
-    (a) => (a['questionId'] as num?)?.toInt() == qId,
-    orElse: () => <String, dynamic>{},
-    );
+      final qId = (q['questionId'] as num).toInt();
+      final orderNum = (q['orderNumber'] as num).toInt();
+      final userAns = _userAnswers[qId];
+      final key = answerItems.firstWhere(
+        (a) => (a['questionId'] as num?)?.toInt() == qId,
+        orElse: () => <String, dynamic>{},
+      );
 
-    final correctOptId = (key['correctOptionId'] as num?)?.toInt();
-    final correctOptText = key['correctOptionText']?.toString() ?? '';
-    final explanation = key['explanation']?.toString() ?? '';
+      final correctOptId = (key['correctOptionId'] as num?)?.toInt();
+      final correctOptText = key['correctOptionText']?.toString() ?? '';
+      final explanation = key['explanation']?.toString() ?? '';
 
-    bool isRight = false;
-    if (correctOptId != null && userAns is int && userAns == correctOptId) {
-    isRight = true;
-    correctCount++;
-    }
+      String? selectedText;
+      final opts = q['options'] is List ? q['options'] as List : [];
+      if (userAns is int) {
+        for (final rawOpt in opts) {
+          if (rawOpt is Map<String, dynamic> && (rawOpt['id'] as num?)?.toInt() == userAns) {
+            selectedText = rawOpt['optionText']?.toString();
+            break;
+          }
+        }
+      } else if (userAns is String && userAns.trim().isNotEmpty) {
+        selectedText = userAns.trim();
+      }
 
-    reviewDetails.add({
-    'orderNumber': orderNum,
-    'content': q['content']?.toString() ?? '',
-    'isCorrect': isRight,
-    'correctOptionText': correctOptText,
-    'explanation': explanation,
-    });
+      bool isRight = false;
+      if (correctOptId != null && userAns is int && userAns == correctOptId) {
+        isRight = true;
+        correctCount++;
+      }
+
+      reviewDetails.add({
+        'orderNumber': orderNum,
+        'content': q['content']?.toString() ?? '',
+        'selectedOptionText': selectedText,
+        'isCorrect': isRight,
+        'correctOptionText': correctOptText,
+        'explanation': explanation,
+      });
     }
 
     Navigator.pushReplacement(
-    context,
-    MaterialPageRoute(
-    builder: (_) => TestResultScreen(
-    unitTitle: _examTitle,
-    correctCount: correctCount,
-    totalQuestions: _questions.length,
-    reviewDetails: reviewDetails,
-    ),
-    ),
+      context,
+      MaterialPageRoute(
+        builder: (_) => TestResultScreen(
+          unitTitle: _examTitle,
+          correctCount: correctCount,
+          totalQuestions: _questions.length,
+          timeSpentSeconds: timeSpentSeconds,
+          reviewDetails: reviewDetails,
+          warningMessage: submitRes['message']?.toString() ??
+              'Chưa lưu được bài lên hệ thống, đang hiển thị kết quả tạm thời.',
+        ),
+      ),
     );
   }
 

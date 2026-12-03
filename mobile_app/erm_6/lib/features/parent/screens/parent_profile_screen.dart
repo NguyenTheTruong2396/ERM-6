@@ -33,7 +33,6 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
   final ImagePicker _picker = ImagePicker();
   String _fullName = 'Phụ huynh ERM-6';
   String _phoneNumber = '';
-  String _relation = 'Cha';
   String? _avatarUrl;
   File? _pickedLocalImage;
   bool _isUploadingAvatar = false;
@@ -75,7 +74,6 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
       MaterialPageRoute(
         builder: (_) => ParentEditProfileScreen(
           initialFullName: _fullName,
-          initialRelation: _relation,
           phoneNumber: _phoneNumber,
           avatarUrl: _avatarUrl,
         ),
@@ -86,9 +84,6 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
       setState(() {
         if (result['fullName'] != null && result['fullName'].toString().isNotEmpty) {
           _fullName = result['fullName'].toString();
-        }
-        if (result['relation'] != null) {
-          _relation = result['relation'].toString();
         }
       });
     }
@@ -283,7 +278,7 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'Phụ huynh ($_relation)',
+                              _phoneNumber.isNotEmpty ? 'Phụ huynh • $_phoneNumber' : 'Tài khoản Phụ huynh',
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 color: _textSecondary,

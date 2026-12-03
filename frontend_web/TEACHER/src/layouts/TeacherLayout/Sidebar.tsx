@@ -184,9 +184,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                       <Users className={`w-5 h-5 ${isActive ? 'text-sky-600' : 'text-slate-400'}`} />
                       <span>Học sinh</span>
                     </div>
-                    <span className={`z-10 text-xs px-2.5 py-0.5 rounded-lg font-bold ${isActive ? 'bg-sky-200/70 text-sky-900' : 'bg-slate-100 text-slate-500'}`}>
-                      90 HS
-                    </span>
                     {isActive && (
                       <motion.div
                         layoutId="activeIndicator"

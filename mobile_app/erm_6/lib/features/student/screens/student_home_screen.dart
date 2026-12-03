@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../services/analytics_service.dart';
 import '../services/lesson_service.dart';
+import 'exam/exam_history_screen.dart';
+import 'knowledge_analytics_screen.dart';
 import 'lesson/unit_detail_screen.dart';
 import 'sgk_book_reader_screen.dart';
 
@@ -34,6 +37,11 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   String _currentUnitSubtitle = 'Chương trình Tiếng Anh 6 • Sẵn sàng học';
   int _currentPercent = 0;
 
+  int _completedLessons = 0;
+  int _totalLessons = 0;
+  double _averageScore = 0;
+  int _totalExamsTaken = 0;
+
   Map<int, double> _unitProgressMap = {};
   Map<int, int> _unitIdByNumber = {};
 
@@ -52,8 +60,26 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   }
 
   Future<void> _loadCurrentUnit() async {
-    final res = await LessonService.getUnits();
+    final results = await Future.wait([
+      LessonService.getUnits(),
+      StudentAnalyticsService.getMyKnowledge(),
+    ]);
     if (!mounted) return;
+
+    final res = results[0];
+    final analyticsRes = results[1];
+
+    if (analyticsRes['success'] == true && analyticsRes['data'] is Map<String, dynamic>) {
+      final summary = analyticsRes['data']['summary'];
+      if (summary is Map<String, dynamic>) {
+        setState(() {
+          _completedLessons = (summary['completedLessons'] as num?)?.toInt() ?? _completedLessons;
+          _totalLessons = (summary['totalLessons'] as num?)?.toInt() ?? _totalLessons;
+          _averageScore = (summary['averageScore'] as num?)?.toDouble() ?? _averageScore;
+          _totalExamsTaken = (summary['totalExamsTaken'] as num?)?.toInt() ?? _totalExamsTaken;
+        });
+      }
+    }
 
     if (res['success'] == true && res['data'] is List) {
       final units = (res['data'] as List).whereType().toList();
@@ -343,22 +369,42 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: _buildMiniStatCard(
-                          icon: Icons.style_rounded,
-                          color: const Color(0xFF1D54E8),
-                          bgColor: const Color(0xFFEFF6FF),
-                          value: '45 từ',
-                          label: 'Từ vựng đã thuộc',
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const KnowledgeAnalyticsScreen()),
+                            );
+                          },
+                          child: _buildMiniStatCard(
+                            icon: Icons.style_rounded,
+                            color: const Color(0xFF1D54E8),
+                            bgColor: const Color(0xFFEFF6FF),
+                            value: _totalLessons > 0 ? '$_completedLessons/$_totalLessons bài' : '--',
+                            label: 'Tiến độ bài học',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: _buildMiniStatCard(
-                          icon: Icons.check_circle_rounded,
-                          color: const Color(0xFF059669),
-                          bgColor: const Color(0xFFECFDF5),
-                          value: '8.5 đ',
-                          label: 'Điểm kiểm tra TB',
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const ExamHistoryScreen()),
+                            );
+                          },
+                          child: _buildMiniStatCard(
+                            icon: Icons.check_circle_rounded,
+                            color: const Color(0xFF059669),
+                            bgColor: const Color(0xFFECFDF5),
+                            value: _totalExamsTaken > 0
+                                ? '${_averageScore.toStringAsFixed(1)} đ'
+                                : 'Chưa thi',
+                            label: _totalExamsTaken > 0
+                                ? 'TB $_totalExamsTaken bài kiểm tra'
+                                : 'Điểm kiểm tra TB',
+                          ),
                         ),
                       ),
                     ],

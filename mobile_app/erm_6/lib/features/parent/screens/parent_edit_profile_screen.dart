@@ -3,14 +3,12 @@ import '../../../core/services/user_service.dart';
 
 class ParentEditProfileScreen extends StatefulWidget {
   final String initialFullName;
-  final String initialRelation;
   final String phoneNumber;
   final String? avatarUrl;
 
   const ParentEditProfileScreen({
     super.key,
     required this.initialFullName,
-    required this.initialRelation,
     required this.phoneNumber,
     this.avatarUrl,
   });
@@ -27,29 +25,12 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
-
-  final List<String> _relationOptions = const [
-    'Cha',
-    'Mẹ',
-    'Ông',
-    'Bà',
-    'Anh',
-    'Chị',
-    'Người giám hộ',
-  ];
-
-  late String _selectedRelation;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.initialFullName);
-    if (_relationOptions.contains(widget.initialRelation)) {
-      _selectedRelation = widget.initialRelation;
-    } else {
-      _selectedRelation = _relationOptions.first;
-    }
   }
 
   @override
@@ -78,7 +59,6 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
       );
       Navigator.pop(context, {
         'fullName': newName,
-        'relation': _selectedRelation,
       });
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -181,38 +161,6 @@ class _ParentEditProfileScreenState extends State<ParentEditProfileScreen> {
                       const Text(
                         'Số điện thoại dùng để đăng nhập OTP và định danh phụ huynh, không thể tự thay đổi.',
                         style: TextStyle(fontSize: 11.5, color: _textSecondary),
-                      ),
-                      const SizedBox(height: 16),
-
-                      _buildLabel('Mối quan hệ với học sinh'),
-                      const SizedBox(height: 8),
-                      DropdownButtonFormField<String>(
-                        value: _selectedRelation,
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded, color: _textSecondary),
-                        dropdownColor: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        decoration: _inputDecoration(
-                          hint: 'Chọn mối quan hệ...',
-                          icon: Icons.family_restroom_rounded,
-                        ),
-                        items: _relationOptions.map((label) {
-                          return DropdownMenuItem<String>(
-                            value: label,
-                            child: Text(
-                              label,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: _textPrimary,
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _selectedRelation = val);
-                          }
-                        },
                       ),
                     ],
                   ),

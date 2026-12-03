@@ -511,7 +511,7 @@ export const AnalyticsModel = {
 
   /** Lấy toàn bộ dữ liệu phân tích chi tiết cho 1 học sinh */
   async getStudentAnalyticsData(studentId: number) {
-    const [studentRes, examSummaryRes, recentExamsRes, lessonStatsRes, kcRowsRes] =
+    const [studentRes, examSummaryRes, recentExamsRes, lessonStatsRes, unitProgressRes, kcRowsRes] =
       await Promise.all([
         dbPool.query(
           `SELECT
@@ -564,6 +564,23 @@ export const AnalyticsModel = {
         ),
         dbPool.query(
           `SELECT
+             u.id AS unit_id,
+             u.unit_number,
+             u.title AS unit_title,
+             COUNT(l.id)::int AS total_lessons,
+             COUNT(lh.lesson_id) FILTER (WHERE lh.is_completed = TRUE)::int AS completed_lessons
+           FROM ${SGK_SCHEMA}.unit u
+           LEFT JOIN ${SGK_SCHEMA}.lessons l ON l.unit_id = u.id
+           LEFT JOIN ${SGK_SCHEMA}.learning_history lh
+             ON lh.lesson_id = l.id AND lh.student_id = $1
+           WHERE u.unit_number BETWEEN 1 AND 12
+             AND u.title NOT ILIKE 'Review%'
+           GROUP BY u.id, u.unit_number, u.title, u.order_index
+           ORDER BY u.unit_number ASC, u.order_index ASC`,
+          [studentId]
+        ),
+        dbPool.query(
+          `SELECT
              kc.id AS kc_id,
              kc.code AS kc_code,
              kc.name AS kc_name,
@@ -593,6 +610,7 @@ export const AnalyticsModel = {
       },
       recentExams: recentExamsRes.rows,
       lessonStats: lessonStatsRes.rows[0] ?? { total_lessons: 0, completed_lessons: 0 },
+      unitProgressRows: unitProgressRes.rows,
       kcRows: kcRowsRes.rows,
     };
   },

@@ -1,11 +1,11 @@
 import 'dart:io';
-import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import '../../../../core/utils/tts_helper.dart';
 import '../../services/lesson_service.dart';
+import '../../services/speech_ai_service.dart';
 import '../../widgets/flashcard_item_widget.dart';
 
 class VocabularyFlashcardScreen extends StatefulWidget {
@@ -27,7 +27,7 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
   static const Color _textPrimary = Color(0xFF0F172A);
   static const Color _textSecondary = Color(0xFF64748B);
 
-  final FlutterTts _tts = FlutterTts();
+  final TtsHelper _tts = TtsHelper();
   final AudioRecorder _audioRecorder = AudioRecorder();
   final AudioPlayer _audioPlayer = AudioPlayer();
   final ScrollController _scrollController = ScrollController();
@@ -35,6 +35,7 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
   bool _isLoading = true;
   bool _isCompleting = false;
   bool _isRecording = false;
+  bool _isEvaluating = false;
   bool _isPlayingSelf = false;
 
   List _vocabList = [];
@@ -43,6 +44,8 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
 
   final Map<int, String> _recordedPaths = {};
   final Map<int, int> _wordScores = {};
+  final Map<int, Map<String, dynamic>> _speechDetails = {};
+  final Map<int, String> _speechErrors = {};
 
   @override
   void initState() {
@@ -52,10 +55,7 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
   }
 
   Future<void> _initAudio() async {
-    await _tts.setLanguage('en-US');
-    await _tts.setSpeechRate(0.45);
-    await _tts.setVolume(1.0);
-    await _tts.setPitch(1.0);
+    await _tts.ensureInitialized();
 
     await _audioPlayer.setReleaseMode(ReleaseMode.stop);
     await _audioPlayer.setVolume(1.0);
@@ -155,15 +155,49 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
         return;
       }
 
-      final aiScore = 80 + Random().nextInt(19);
+      final evalIndex = _currentIndex;
+      final currentVocab = evalIndex < _vocabList.length ? _vocabList[evalIndex] : null;
+      final vocabId = currentVocab is Map<String, dynamic>
+          ? (currentVocab['id'] as num?)?.toInt()
+          : null;
+
       setState(() {
         _isRecording = false;
-        _recordedPaths[_currentIndex] = path;
-        _wordScores[_currentIndex] = aiScore;
+        _recordedPaths[evalIndex] = path;
+        _speechErrors.remove(evalIndex);
+        if (vocabId != null && vocabId > 0) {
+          _isEvaluating = true;
+        }
       });
 
+      if (vocabId != null && vocabId > 0) {
+        final aiRes = await SpeechAiService.evaluatePronunciation(
+          vocabId: vocabId,
+          audioFilePath: path,
+        );
+        if (!mounted) return;
+
+        if (aiRes['success'] == true && aiRes['data'] is Map<String, dynamic>) {
+          final data = aiRes['data'] as Map<String, dynamic>;
+          final score = (data['overall_score'] as num?)?.round() ?? 0;
+          setState(() {
+            _isEvaluating = false;
+            _wordScores[evalIndex] = score;
+            _speechDetails[evalIndex] = data;
+            _speechErrors.remove(evalIndex);
+          });
+        } else {
+          setState(() {
+            _isEvaluating = false;
+            _speechErrors[evalIndex] =
+                aiRes['message']?.toString() ?? 'Chưa kết nối được dịch vụ AI chấm phát âm.';
+          });
+        }
+      }
+
       if (_vocabList.isNotEmpty) {
-        final progress = ((_wordScores.length / _vocabList.length) * 90).round();
+        final practicedCount = _recordedPaths.length;
+        final progress = ((practicedCount / _vocabList.length) * 90).round();
         LessonService.updateProgress(widget.lessonId, progress);
       }
     } else {
@@ -203,6 +237,8 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
     setState(() {
       _recordedPaths.remove(_currentIndex);
       _wordScores.remove(_currentIndex);
+      _speechDetails.remove(_currentIndex);
+      _speechErrors.remove(_currentIndex);
     });
   }
 
@@ -309,6 +345,8 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
                 final example = current['exampleSentence']?.toString() ?? word;
                 final recordedPath = _recordedPaths[_currentIndex];
                 final aiScore = _wordScores[_currentIndex];
+                final speechDetail = _speechDetails[_currentIndex];
+                final speechError = _speechErrors[_currentIndex];
                 final hasRecorded = recordedPath != null;
 
                 return Column(
@@ -386,7 +424,27 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
                                     color: _textPrimary,
                                   ),
                                 ),
-                                if (aiScore != null)
+                                if (_isEvaluating)
+                                  const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      ),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        'AI đang chấm...',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: _primaryBlue,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                else if (aiScore != null)
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
@@ -406,6 +464,121 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
                                   ),
                               ],
                             ),
+                            if (speechDetail != null) ...[
+                              const SizedBox(height: 10),
+                              if ((speechDetail['transcript']?.toString() ?? '').isNotEmpty)
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    'AI nghe được: "${speechDetail['transcript']}"',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: _textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              if (speechDetail['word_details'] is List &&
+                                  (speechDetail['word_details'] as List).isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      for (final rawWord in (speechDetail['word_details'] as List))
+                                        if (rawWord is Map<String, dynamic>)
+                                          Builder(
+                                            builder: (_) {
+                                              final status = rawWord['status']?.toString() ?? '';
+                                              final isOk = status == 'CORRECT';
+                                              final isMissing = status == 'MISSING';
+                                              final bg = isOk
+                                                  ? const Color(0xFFDCFCE7)
+                                                  : isMissing
+                                                      ? const Color(0xFFFEE2E2)
+                                                      : const Color(0xFFFEF3C7);
+                                              final fg = isOk
+                                                  ? const Color(0xFF15803D)
+                                                  : isMissing
+                                                      ? const Color(0xFFB91C1C)
+                                                      : const Color(0xFFB45309);
+                                              return Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                decoration: BoxDecoration(
+                                                  color: bg,
+                                                  borderRadius: BorderRadius.circular(8),
+                                                ),
+                                                child: Text(
+                                                  rawWord['expected_word']?.toString() ?? '',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: fg,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              if (speechDetail['ai_coach'] is Map<String, dynamic>) ...[
+                                const SizedBox(height: 8),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if ((speechDetail['ai_coach']['feedback']?.toString() ?? '').isNotEmpty)
+                                        Text(
+                                          speechDetail['ai_coach']['feedback'].toString(),
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: _textPrimary,
+                                            height: 1.4,
+                                          ),
+                                        ),
+                                      if (speechDetail['ai_coach']['tips'] is List)
+                                        for (final tip in (speechDetail['ai_coach']['tips'] as List))
+                                          Padding(
+                                            padding: const EdgeInsets.only(top: 4),
+                                            child: Text(
+                                              '• $tip',
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                color: _textSecondary,
+                                                height: 1.35,
+                                              ),
+                                            ),
+                                          ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ] else if (speechError != null && !_isEvaluating) ...[
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  speechError,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFFB45309),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 12),
                             Row(
                               children: [
