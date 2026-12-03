@@ -57,6 +57,7 @@ export const TestModel = {
          WHERE q.unit_id = u.id
        ) q_stats ON TRUE
        WHERE u.unit_number IS NOT NULL
+
        ORDER BY u.unit_number ASC`,
       [userId],
     );
