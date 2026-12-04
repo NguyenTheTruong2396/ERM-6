@@ -1497,6 +1497,7 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
           Builder(
             builder: (_) {
               final p = passages[pIdx];
+              final pTitle = p is Map ? (p['title'] ?? '').toString().trim() : '';
               final text = p is Map ? (p['text'] ?? p['content'] ?? '').toString() : p.toString();
               final pKey = 'sec_${sIdx}_pas_$pIdx';
               return Container(
@@ -1511,12 +1512,14 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Bài đọc (Reading Passage)',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: _primaryBlue),
+                        Expanded(
+                          child: Text(
+                            pTitle.isNotEmpty ? 'Bài đọc: $pTitle' : 'Bài đọc (Reading Passage)',
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: _primaryBlue),
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         ElevatedButton.icon(
                           onPressed: () => _toggleSpeak(pKey, text),
                           icon: Icon(_playingKey == pKey ? Icons.stop_rounded : Icons.volume_up_rounded, size: 17),
@@ -1527,7 +1530,9 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _playingKey == pKey ? const Color(0xFFDC2626) : _primaryBlue,
                             foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             elevation: 0,
                           ),
@@ -2834,6 +2839,10 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
     final numberedPictures = act['numbered_pictures'] is List ? act['numbered_pictures'] as List : const [];
     final isPictureBlankActivity = items.isEmpty && !hasInteractiveMatching && numberedPictures.isNotEmpty;
     final exampleText = act['example'] is String ? act['example'].toString().trim() : '';
+    final exampleDialogue = act['example'] is List ? act['example'] as List : const [];
+    final tableColumns = act['table_columns'] is List
+        ? (act['table_columns'] as List).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : <String>[];
 
     final passageText = _extractPassageText(act);
     final passageBlankIds = items.isEmpty && lines.isEmpty && passageText.isNotEmpty
@@ -2944,6 +2953,78 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
               child: Text(
                 'Ví dụ: $exampleText',
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+              ),
+            ),
+          ],
+
+          if (tableColumns.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final col in tableColumns)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                      ),
+                      child: Text(
+                        col,
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _primaryBlue),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+
+          if (exampleDialogue.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBEB),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Ví dụ mẫu:',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF92400E)),
+                  ),
+                  const SizedBox(height: 6),
+                  for (final ex in exampleDialogue)
+                    if (ex is Map)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Text(
+                          '${ex['speaker'] != null ? '${ex['speaker']}: ' : ''}${ex['text'] ?? ''}',
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _textPrimary, height: 1.35),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Text(
+                          ex.toString(),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _textPrimary, height: 1.35),
+                        ),
+                      ),
+                ],
               ),
             ),
           ],
