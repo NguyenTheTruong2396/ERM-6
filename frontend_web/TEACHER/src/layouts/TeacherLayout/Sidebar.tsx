@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   LayoutGrid, GraduationCap, Users, AlertTriangle,
   Compass, X, LogOut
 } from 'lucide-react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { userService } from '../../services/userService';
+import { realtimeService, useRealtimeRefresh } from '../../services/realtimeService';
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -22,32 +24,61 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
   const loadProfile = (): TeacherProfileData => {
     try {
+      // Đọc thông tin user vừa đăng nhập từ Backend nếu có
+      const authUserStr = localStorage.getItem('user');
+      if (authUserStr) {
+        const authUser = JSON.parse(authUserStr);
+        return {
+          name: authUser.fullName || 'Giáo viên',
+          email: authUser.email || 'giaovien@erm6.edu.vn',
+          avatarUrl: authUser.avatarUrl || '',
+        };
+      }
+
       const raw = localStorage.getItem('erm6_teacher_profile');
       if (raw) {
         const parsed = JSON.parse(raw);
         return {
-          name: parsed.name || 'Thầy A',
-          email: parsed.email || 'a@gmail.com',
+          name: parsed.name || 'Giáo viên',
+          email: parsed.email || 'giaovien@erm6.edu.vn',
           avatarUrl: parsed.avatarUrl || '',
         };
       }
     } catch {
       // ignore
     }
-    return { name: 'Thầy A', email: 'a@gmail.com', avatarUrl: '' };
+    return { name: 'Giáo viên Tiếng Anh 6', email: 'giaovien@erm6.edu.vn', avatarUrl: '' };
   };
 
   const [teacherProfile, setTeacherProfile] = useState<TeacherProfileData>(loadProfile);
 
+  const syncProfileFromBackend = useCallback(async () => {
+    const res = await userService.getMyProfile();
+    if (res.success && res.data) {
+      setTeacherProfile({
+        name: res.data.fullName || 'Giáo viên',
+        email: res.data.email || 'giaovien@erm6.edu.vn',
+        avatarUrl: res.data.avatarUrl || '',
+      });
+    }
+  }, []);
+
   useEffect(() => {
+    syncProfileFromBackend();
     const handleProfileUpdate = () => {
       setTeacherProfile(loadProfile());
     };
     window.addEventListener('teacherProfileUpdated', handleProfileUpdate);
     return () => window.removeEventListener('teacherProfileUpdated', handleProfileUpdate);
-  }, []);
+  }, [syncProfileFromBackend]);
+
+  useRealtimeRefresh(['users', 'profile'], syncProfileFromBackend);
 
   const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('roleId');
+    realtimeService.disconnect();
     navigate('/login');
   };
 
@@ -170,9 +201,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                       <Users className={`w-5 h-5 ${isActive ? 'text-sky-600' : 'text-slate-400'}`} />
                       <span>Học sinh</span>
                     </div>
-                    <span className={`z-10 text-xs px-2.5 py-0.5 rounded-lg font-bold ${isActive ? 'bg-sky-200/70 text-sky-900' : 'bg-slate-100 text-slate-500'}`}>
-                      90 HS
-                    </span>
                     {isActive && (
                       <motion.div
                         layoutId="activeIndicator"

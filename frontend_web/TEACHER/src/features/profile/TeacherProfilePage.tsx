@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
     Camera,
     User,
@@ -6,6 +6,7 @@ import {
     Phone,
     Lock,
     CheckCircle2,
+    AlertCircle,
     Eye,
     EyeOff,
     Save,
@@ -13,32 +14,36 @@ import {
     BadgeCheck,
     GraduationCap,
     Users,
+    Loader2,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { authService } from '../../services/authService';
+import { userService } from '../../services/userService';
 
 export const TeacherProfilePage: React.FC = () => {
-    const savedProfile = (() => {
-        try {
-            const raw = localStorage.getItem('erm6_teacher_profile');
-            return raw ? JSON.parse(raw) : null;
-        } catch {
-            return null;
-        }
-    })();
+    const cachedUser = authService.getCurrentUser();
 
-    const [name, setName] = useState<string>(savedProfile?.name || 'Thầy A');
-    const [email, setEmail] = useState<string>(savedProfile?.email || 'a@gmail.com');
-    const [phone, setPhone] = useState<string>(savedProfile?.phone || '0901 234 567');
-    const [avatarUrl, setAvatarUrl] = useState<string>(savedProfile?.avatarUrl || '');
+    const [teacherId, setTeacherId] = useState<number | null>(cachedUser?.id ?? null);
+    const [name, setName] = useState<string>(cachedUser?.fullName || 'Giáo viên ERM-6');
+    const [email, setEmail] = useState<string>(cachedUser?.email || '');
+    const [phone, setPhone] = useState<string>(cachedUser?.phoneNumber || '');
+    const [avatarUrl, setAvatarUrl] = useState<string>(cachedUser?.avatarUrl || '');
+
+    // State loading & thông báo
+    const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+    const [isSavingInfo, setIsSavingInfo] = useState(false);
+    const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+    const [infoMessage, setInfoMessage] = useState<{
+        type: 'success' | 'error';
+        text: string;
+    } | null>(null);
 
     // State đổi mật khẩu
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [showPasswords, setShowPasswords] = useState(false);
-
-    // Thông báo trạng thái
-    const [infoSuccess, setInfoSuccess] = useState(false);
     const [passwordMessage, setPasswordMessage] = useState<{
         type: 'success' | 'error';
         text: string;
@@ -46,33 +51,96 @@ export const TeacherProfilePage: React.FC = () => {
 
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-    const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Tải thông tin giáo viên mới nhất từ Backend
+    useEffect(() => {
+        let isMounted = true;
+        const loadProfile = async () => {
+            const res = await userService.getMyProfile();
+            if (!isMounted || !res.success || !res.data) return;
+            const u = res.data;
+            setTeacherId(u.id);
+            setName(u.fullName || 'Giáo viên ERM-6');
+            setEmail(u.email || '');
+            setPhone(u.phoneNumber || '');
+            setAvatarUrl(u.avatarUrl || '');
+            syncLegacyProfileCache(u.fullName, u.email || '', u.phoneNumber || '', u.avatarUrl || '');
+        };
+        loadProfile();
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    // Đồng bộ cache để Header/Sidebar cập nhật tên và avatar ngay lập tức
+    const syncLegacyProfileCache = (
+        fullName: string,
+        userEmail: string,
+        phoneNumber: string,
+        avatar: string
+    ) => {
+        localStorage.setItem(
+            'erm6_teacher_profile',
+            JSON.stringify({
+                name: fullName,
+                email: userEmail,
+                phone: phoneNumber,
+                avatarUrl: avatar,
+            })
+        );
+        window.dispatchEvent(new Event('teacherProfileUpdated'));
+    };
+
+    const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-            if (typeof reader.result === 'string') {
-                setAvatarUrl(reader.result);
-            }
-        };
-        reader.readAsDataURL(file);
+
+        setIsUploadingAvatar(true);
+        setInfoMessage(null);
+        const res = await userService.uploadAvatar(file);
+        setIsUploadingAvatar(false);
+
+        if (res.success && res.data) {
+            const newAvatar = res.data.avatarUrl || '';
+            setAvatarUrl(newAvatar);
+            syncLegacyProfileCache(name, email, phone, newAvatar);
+            setInfoMessage({ type: 'success', text: 'Đã cập nhật ảnh đại diện thành công!' });
+            setTimeout(() => setInfoMessage(null), 3000);
+        } else {
+            setInfoMessage({ type: 'error', text: res.message || 'Tải ảnh đại diện thất bại!' });
+        }
+
+        if (fileInputRef.current) fileInputRef.current.value = '';
     };
 
-    const handleSaveInfo = (e: React.FormEvent) => {
+    const handleSaveInfo = async (e: React.FormEvent) => {
         e.preventDefault();
-        const updated = {
-            name: name.trim() || 'Thầy A',
-            email: email.trim(),
-            phone: phone.trim(),
-            avatarUrl,
-        };
-        localStorage.setItem('erm6_teacher_profile', JSON.stringify(updated));
-        window.dispatchEvent(new Event('teacherProfileUpdated'));
-        setInfoSuccess(true);
-        setTimeout(() => setInfoSuccess(false), 3000);
+        const cleanName = name.trim();
+        if (!cleanName) {
+            setInfoMessage({ type: 'error', text: 'Tên hiển thị giáo viên không được để trống!' });
+            return;
+        }
+
+        setIsSavingInfo(true);
+        setInfoMessage(null);
+        const res = await userService.updateMyProfile({
+            fullName: cleanName,
+            phoneNumber: phone.trim() || null,
+        });
+        setIsSavingInfo(false);
+
+        if (res.success && res.data) {
+            const u = res.data;
+            setName(u.fullName);
+            setPhone(u.phoneNumber || '');
+            syncLegacyProfileCache(u.fullName, u.email || email, u.phoneNumber || '', u.avatarUrl || avatarUrl);
+            setInfoMessage({ type: 'success', text: 'Đã lưu thay đổi vào hệ thống!' });
+            setTimeout(() => setInfoMessage(null), 3000);
+        } else {
+            setInfoMessage({ type: 'error', text: res.message || 'Cập nhật thông tin thất bại!' });
+        }
     };
 
-    const handleChangePassword = (e: React.FormEvent) => {
+    const handleChangePassword = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!currentPassword || !newPassword || !confirmPassword) {
             setPasswordMessage({ type: 'error', text: 'Vui lòng nhập đầy đủ các trường mật khẩu.' });
@@ -86,14 +154,31 @@ export const TeacherProfilePage: React.FC = () => {
             setPasswordMessage({ type: 'error', text: 'Xác nhận mật khẩu mới chưa khớp.' });
             return;
         }
-        setCurrentPassword('');
-        setNewPassword('');
-        setConfirmPassword('');
-        setPasswordMessage({ type: 'success', text: 'Đã cập nhật mật khẩu thành công!' });
-        setTimeout(() => setPasswordMessage(null), 3500);
+
+        setIsChangingPassword(true);
+        setPasswordMessage(null);
+        const res = await userService.changePassword({
+            oldPassword: currentPassword,
+            newPassword,
+        });
+        setIsChangingPassword(false);
+
+        if (res.success) {
+            setCurrentPassword('');
+            setNewPassword('');
+            setConfirmPassword('');
+            setPasswordMessage({ type: 'success', text: 'Đã cập nhật mật khẩu thành công!' });
+            setTimeout(() => setPasswordMessage(null), 3500);
+        } else {
+            setPasswordMessage({
+                type: 'error',
+                text: res.message || 'Đổi mật khẩu thất bại! Kiểm tra lại mật khẩu hiện tại.',
+            });
+        }
     };
 
-    const initials = name.trim().slice(0, 1).toUpperCase() || 'A';
+    const initials = name.trim().slice(0, 1).toUpperCase() || 'G';
+    const teacherCode = teacherId ? `GV-${String(teacherId).padStart(4, '0')}` : 'GV-ENG06';
 
     return (
         <div className="space-y-8 font-sans pb-10 select-none w-full">
@@ -106,19 +191,19 @@ export const TeacherProfilePage: React.FC = () => {
 
             {/* Bố cục 12 cột */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-                {/* Cột trái (4 cols): Thẻ hồ sơ xếp khít gọn gàng, không còn khoảng trắng giữa */}
+                {/* Cột trái (4 cols) */}
                 <motion.div
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3 }}
                     className="lg:col-span-4 bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xs flex flex-col space-y-5"
                 >
-                    {/* Phần trên: Avatar + Tên + Nút tải ảnh */}
                     <div className="flex flex-col items-center text-center space-y-3.5">
                         <div className="relative group">
                             <div className="w-24 h-24 rounded-3xl bg-sky-600 text-white font-black text-3xl flex items-center justify-center overflow-hidden shadow-sm border-4 border-sky-50">
-                                {avatarUrl ? (
+                                {isUploadingAvatar ? (
+                                    <Loader2 className="w-7 h-7 animate-spin text-white" />
+                                ) : avatarUrl ? (
                                     <img src={avatarUrl} alt={name} className="w-full h-full object-cover" />
                                 ) : (
                                     initials
@@ -127,8 +212,9 @@ export const TeacherProfilePage: React.FC = () => {
 
                             <button
                                 type="button"
+                                disabled={isUploadingAvatar}
                                 onClick={() => fileInputRef.current?.click()}
-                                className="absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-xl bg-slate-900 text-white hover:bg-sky-600 flex items-center justify-center shadow-md transition-colors cursor-pointer"
+                                className="absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-xl bg-slate-900 text-white hover:bg-sky-600 disabled:opacity-50 flex items-center justify-center shadow-md transition-colors cursor-pointer"
                                 title="Thay đổi ảnh đại diện"
                             >
                                 <Camera className="w-3.5 h-3.5" />
@@ -137,7 +223,7 @@ export const TeacherProfilePage: React.FC = () => {
                             <input
                                 ref={fileInputRef}
                                 type="file"
-                                accept="image/*"
+                                accept="image/jpeg,image/png,image/webp"
                                 onChange={handleAvatarChange}
                                 className="hidden"
                             />
@@ -148,30 +234,22 @@ export const TeacherProfilePage: React.FC = () => {
                                 <h2 className="text-base font-black text-slate-900">{name}</h2>
                                 <BadgeCheck className="w-4 h-4 text-sky-600" />
                             </div>
-                            <p className="text-xs font-medium text-slate-500">{email}</p>
+                            <p className="text-xs font-medium text-slate-500">{email || 'Chưa cập nhật email'}</p>
                         </div>
 
                         <div className="w-full flex flex-col gap-1.5 pt-1">
                             <button
                                 type="button"
+                                disabled={isUploadingAvatar}
                                 onClick={() => fileInputRef.current?.click()}
-                                className="w-full py-2.5 px-4 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-extrabold transition-colors cursor-pointer"
+                                className="w-full py-2.5 px-4 rounded-xl bg-sky-50 hover:bg-sky-100 disabled:opacity-60 text-sky-700 text-xs font-extrabold transition-colors cursor-pointer"
                             >
-                                Tải ảnh đại diện mới
+                                {isUploadingAvatar ? 'Đang tải ảnh lên...' : 'Tải ảnh đại diện mới'}
                             </button>
-                            {avatarUrl && (
-                                <button
-                                    type="button"
-                                    onClick={() => setAvatarUrl('')}
-                                    className="w-full py-1 px-4 rounded-xl text-slate-400 hover:text-rose-600 text-[11px] font-bold transition-colors cursor-pointer"
-                                >
-                                    Gỡ ảnh hiện tại
-                                </button>
-                            )}
                         </div>
                     </div>
 
-                    {/* Phần dưới: Chi tiết thông tin giảng dạy */}
+                    {/* Chi tiết thông tin giảng dạy */}
                     <div className="border-t border-slate-100 pt-4 space-y-2.5 text-xs">
                         <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                             Thông tin giảng dạy
@@ -181,7 +259,7 @@ export const TeacherProfilePage: React.FC = () => {
                             <span className="inline-flex items-center gap-2 font-semibold text-slate-500">
                                 <User className="w-3.5 h-3.5 text-slate-400" /> Mã giáo viên
                             </span>
-                            <span className="font-mono font-extrabold text-slate-900">GV-ENG06</span>
+                            <span className="font-mono font-extrabold text-slate-900">{teacherCode}</span>
                         </div>
 
                         <div className="flex items-center justify-between py-2 px-3 rounded-xl bg-slate-50/80 border border-slate-100">
@@ -214,9 +292,9 @@ export const TeacherProfilePage: React.FC = () => {
                     </div>
                 </motion.div>
 
-                {/* Cột phải (8 cols): Form thông tin cơ bản & Đổi mật khẩu */}
+                {/* Cột phải (8 cols) */}
                 <div className="lg:col-span-8 flex flex-col space-y-6">
-                    {/* Form 1: Tên, Gmail & Số điện thoại */}
+                    {/* Form 1: Tên & Số điện thoại (Gmail khóa cố định) */}
                     <motion.form
                         onSubmit={handleSaveInfo}
                         initial={{ opacity: 0, y: 12 }}
@@ -229,9 +307,20 @@ export const TeacherProfilePage: React.FC = () => {
                                 <User className="w-4 h-4 text-sky-600" />
                                 <h3 className="text-sm font-black text-slate-900">Thông tin tài khoản</h3>
                             </div>
-                            {infoSuccess && (
-                                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-xl">
-                                    <CheckCircle2 className="w-3.5 h-3.5" /> Đã lưu thay đổi
+                            {infoMessage && (
+                                <span
+                                    className={`inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-xl ${
+                                        infoMessage.type === 'success'
+                                            ? 'text-emerald-600 bg-emerald-50'
+                                            : 'text-rose-600 bg-rose-50'
+                                    }`}
+                                >
+                                    {infoMessage.type === 'success' ? (
+                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                    ) : (
+                                        <AlertCircle className="w-3.5 h-3.5" />
+                                    )}
+                                    {infoMessage.text}
                                 </span>
                             )}
                         </div>
@@ -256,17 +345,16 @@ export const TeacherProfilePage: React.FC = () => {
 
                             <div className="space-y-1.5">
                                 <label className="text-xs font-extrabold text-slate-700">
-                                    Địa chỉ Gmail
+                                    Địa chỉ Gmail (Cố định)
                                 </label>
                                 <div className="relative">
                                     <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                                     <input
                                         type="email"
                                         value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        required
-                                        placeholder="example@gmail.com"
-                                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:bg-white focus:border-sky-500 transition-all"
+                                        disabled
+                                        title="Địa chỉ Gmail là định danh cố định, không thể thay đổi"
+                                        className="w-full pl-10 pr-4 py-2.5 bg-slate-100 border border-slate-200/80 rounded-xl text-xs font-bold text-slate-500 cursor-not-allowed"
                                     />
                                 </div>
                             </div>
@@ -291,10 +379,15 @@ export const TeacherProfilePage: React.FC = () => {
                         <div className="flex justify-end pt-1">
                             <button
                                 type="submit"
-                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+                                disabled={isSavingInfo}
+                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-60 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
                             >
-                                <Save className="w-4 h-4" />
-                                <span>Lưu thông tin</span>
+                                {isSavingInfo ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                    <Save className="w-4 h-4" />
+                                )}
+                                <span>{isSavingInfo ? 'Đang lưu...' : 'Lưu thông tin'}</span>
                             </button>
                         </div>
                     </motion.form>
@@ -332,10 +425,11 @@ export const TeacherProfilePage: React.FC = () => {
 
                         {passwordMessage && (
                             <div
-                                className={`p-3 rounded-xl text-xs font-bold border ${passwordMessage.type === 'success'
-                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                    : 'bg-rose-50 text-rose-700 border-rose-200'
-                                    }`}
+                                className={`p-3 rounded-xl text-xs font-bold border ${
+                                    passwordMessage.type === 'success'
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                                }`}
                             >
                                 {passwordMessage.text}
                             </div>
@@ -394,15 +488,19 @@ export const TeacherProfilePage: React.FC = () => {
                         <div className="flex justify-end pt-1">
                             <button
                                 type="submit"
-                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
+                                disabled={isChangingPassword}
+                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-extrabold shadow-xs transition-all cursor-pointer"
                             >
-                                <Lock className="w-4 h-4" />
-                                <span>Cập nhật mật khẩu</span>
+                                {isChangingPassword ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                    <Lock className="w-4 h-4" />
+                                )}
+                                <span>{isChangingPassword ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}</span>
                             </button>
                         </div>
                     </motion.form>
                 </div>
-
             </div>
         </div>
     );

@@ -243,6 +243,7 @@ Trả về JSON object có key là chuỗi kcId và value là mảng các bướ
   const ollamaUrl = process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434';
   const modelName = process.env.OLLAMA_MODEL || 'qwen3:4b';
 
+
   if (!ollamaUrl || !modelName) {
     throw new Error('AI_CONFIG_MISSING');
   }
