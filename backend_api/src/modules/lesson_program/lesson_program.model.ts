@@ -18,6 +18,7 @@ export interface ILesson {
   unit_id: number;
   title: string;
   order_index: number;
+  contents: any | null;
 }
 
 export interface ILearningHistory {
@@ -56,6 +57,7 @@ export interface IGrammar {
 export interface IAnswerBook {
   id: number;
   lesson_id: number;
+  ab_unit_id?: number;
   exercise_code: string;
   question_number: number;
   question_type: string;
@@ -144,12 +146,46 @@ export const LessonProgramModel = {
     return rows;
   },
 
+  async findGrammarByUnit(unitId: number): Promise<IGrammar[]> {
+    const { rows } = await dbPool.query(
+      `SELECT g.*
+       FROM ${SCHEMA}.grammar g
+       JOIN ${SCHEMA}.lessons l ON l.id = g.lesson_id
+       WHERE l.unit_id = $1
+       ORDER BY l.order_index ASC, g.id ASC`,
+      [unitId],
+    );
+    return rows;
+  },
+
   async findAnswerBookByLesson(lessonId: number): Promise<IAnswerBook[]> {
     const { rows } = await dbPool.query(
       `SELECT * FROM ${SCHEMA}.answer_book
        WHERE lesson_id = $1
        ORDER BY exercise_code ASC, question_number ASC`,
       [lessonId],
+    );
+    return rows;
+  },
+
+  async findAnswerBookByUnit(unitId: number): Promise<IAnswerBook[]> {
+    const { rows } = await dbPool.query(
+      `SELECT ab.*, l.unit_id AS ab_unit_id
+       FROM ${SCHEMA}.answer_book ab
+       JOIN ${SCHEMA}.lessons l ON l.id = ab.lesson_id
+       WHERE l.unit_id = $1
+       ORDER BY ab.id ASC`,
+      [unitId],
+    );
+    return rows;
+  },
+
+  async findAllAnswerBook(): Promise<IAnswerBook[]> {
+    const { rows } = await dbPool.query(
+      `SELECT ab.*, l.unit_id AS ab_unit_id
+       FROM ${SCHEMA}.answer_book ab
+       LEFT JOIN ${SCHEMA}.lessons l ON l.id = ab.lesson_id
+       ORDER BY ab.id ASC`,
     );
     return rows;
   },

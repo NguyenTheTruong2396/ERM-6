@@ -56,7 +56,9 @@ export const TestModel = {
          FROM ${EXAM_SCHEMA}.question_bank q
          WHERE q.unit_id = u.id
        ) q_stats ON TRUE
-        WHERE u.unit_number IS NOT NULL
+       WHERE u.unit_number BETWEEN 1 AND 12
+         AND u.title NOT ILIKE 'Review%'
+
        ORDER BY u.unit_number ASC`,
       [userId],
     );

@@ -79,6 +79,7 @@ export interface LessonDetailDto {
   unitTitle: string;
   title: string;
   orderIndex: number;
+  contents: any | null;
   progressPercent: number;
   isCompleted: boolean;
   vocab: VocabDto[];
