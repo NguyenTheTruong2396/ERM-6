@@ -4,6 +4,7 @@ import {
   Plus, Search, Eye, Edit3, Trash2, Phone, X, AlertTriangle, CheckCircle2, Loader2
 } from 'lucide-react';
 import { userService, BackendUser, formatDateVN } from '../../services/userService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 interface TeacherRow {
   rawId: number;
@@ -74,20 +75,22 @@ export const TeacherListPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
-  const fetchTeachers = useCallback(async () => {
-    setIsLoading(true);
+  const fetchTeachers = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     const res = await userService.getUsersByRole(2);
-    setIsLoading(false);
+    if (!silent) setIsLoading(false);
     if (res.success && res.data) {
       setTeachers(res.data.map(mapBackendTeacher));
-    } else {
+    } else if (!silent) {
       showToast(res.message || 'Không thể tải danh sách giáo viên!');
     }
   }, []);
 
   useEffect(() => {
-    fetchTeachers();
+    fetchTeachers(false);
   }, [fetchTeachers]);
+
+  useRealtimeRefresh(['users', 'classes', 'profile'], () => fetchTeachers(true));
 
   const handleConfirmDelete = async () => {
     if (!deletingTeacher) return;

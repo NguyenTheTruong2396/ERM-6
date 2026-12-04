@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Search, Eye, CheckCircle2, Clock, X, Loader2, Compass } from 'lucide-react';
 import { adminApiService } from '../../services/adminApiService';
 import { userService, BackendUser } from '../../services/userService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 export const AIRoadmapPage: React.FC = () => {
   const [roadmaps, setRoadmaps] = useState<any[]>([]);
@@ -29,8 +30,8 @@ export const AIRoadmapPage: React.FC = () => {
     });
   }, []);
 
-  const loadRoadmaps = async () => {
-    setLoading(true);
+  const loadRoadmaps = async (silent = false) => {
+    if (!silent) setLoading(true);
     const res = await adminApiService.getAllRoadmaps({
       studentId: studentFilter !== 'ALL' ? Number(studentFilter) : undefined,
       status: statusFilter,
@@ -40,12 +41,19 @@ export const AIRoadmapPage: React.FC = () => {
     if (res.success) {
       setRoadmaps(Array.isArray(res.data) ? res.data : []);
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadRoadmaps();
+    loadRoadmaps(false);
   }, [studentFilter, statusFilter, priorityFilter]);
+
+  useRealtimeRefresh(['roadmap', 'analytics', 'users'], () => {
+    userService.getUsersByRole(3).then((res) => {
+      if (res.success && Array.isArray(res.data)) setStudents(res.data);
+    });
+    loadRoadmaps(true);
+  });
 
   const handleToggleStatus = async (item: any) => {
     const nextStatus = item.status === 'COMPLETED' ? 'IN_PROGRESS' : 'COMPLETED';

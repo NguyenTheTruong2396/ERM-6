@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Phone, BookOpen, Award, AlertTriangle, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { teacherApiService } from '../../../services/teacherApiService';
 import { RealTeacherStudent } from '../ClassStudentListPage';
+import { useRealtimeRefresh } from '../../../services/realtimeService';
 
 interface StudentDetailModalProps {
   student: RealTeacherStudent | null;
@@ -15,26 +16,29 @@ export const StudentDetailModal: React.FC<StudentDetailModalProps> = ({ student,
   const [analytics, setAnalytics] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadAnalytics = useCallback(async (silent = false) => {
     if (!student) return;
-    let mounted = true;
-    const load = async () => {
+    if (!silent) {
       setLoading(true);
       setError(null);
-      const res = await teacherApiService.getStudentAnalytics(student.id);
-      if (!mounted) return;
-      if (res.success && res.data) {
-        setAnalytics(res.data);
-      } else {
-        setError(res.message || 'Không tải được dữ liệu phân tích học sinh.');
-      }
-      setLoading(false);
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
+    }
+    const res = await teacherApiService.getStudentAnalytics(student.id);
+    if (res.success && res.data) {
+      setAnalytics(res.data);
+      setError(null);
+    } else if (!silent) {
+      setError(res.message || 'Không tải được dữ liệu phân tích học sinh.');
+    }
+    if (!silent) setLoading(false);
   }, [student?.id]);
+
+  useEffect(() => {
+    loadAnalytics(false);
+  }, [loadAnalytics]);
+
+  useRealtimeRefresh(['tests', 'lessons', 'analytics', 'roadmap', 'classes', 'users'], () => {
+    if (student) loadAnalytics(true);
+  });
 
   if (!student) return null;
 

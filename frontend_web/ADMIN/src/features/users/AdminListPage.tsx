@@ -4,6 +4,7 @@ import {
   ShieldCheck, Plus, Eye, Edit3, Lock, Unlock, Trash2, KeyRound, X, AlertTriangle, CheckCircle2, Loader2
 } from 'lucide-react';
 import { userService, BackendUser, formatDateVN } from '../../services/userService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 interface AdminRow {
   rawId: number;
@@ -59,20 +60,22 @@ export const AdminListPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
-  const fetchAdmins = useCallback(async () => {
-    setIsLoading(true);
+  const fetchAdmins = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     const res = await userService.getUsersByRole(1);
-    setIsLoading(false);
+    if (!silent) setIsLoading(false);
     if (res.success && res.data) {
       setAdmins(res.data.map(mapBackendAdmin));
-    } else {
+    } else if (!silent) {
       showToast(res.message || 'Không thể tải danh sách quản trị viên!');
     }
   }, []);
 
   useEffect(() => {
-    fetchAdmins();
+    fetchAdmins(false);
   }, [fetchAdmins]);
+
+  useRealtimeRefresh(['users', 'profile'], () => fetchAdmins(true));
 
   const handleCreateAdmin = async () => {
     if (!newName.trim() || !newEmail.trim() || !newPassword.trim()) {

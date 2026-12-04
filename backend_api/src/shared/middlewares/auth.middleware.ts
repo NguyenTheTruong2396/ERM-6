@@ -21,6 +21,23 @@ declare global {
   }
 }
 
+export function verifyJwtToken(token: string): JwtUserPayload | null {
+  const secrets = [
+    process.env.JWT_SECRET,
+    'erm6_jwt_secret',
+    'erm6_jwt_secret_key_2026_authentication',
+  ].filter(Boolean) as string[];
+
+  for (const secret of secrets) {
+    try {
+      return jwt.verify(token, secret) as JwtUserPayload;
+    } catch {
+      // Thử secret tiếp theo
+    }
+  }
+  return null;
+}
+
 /**
  * Middleware xác thực JWT.
  * Header: Authorization: Bearer <token>
@@ -36,21 +53,11 @@ export const authenticateToken = (req: Request, res: Response, next: NextFunctio
     return;
   }
 
-  const secrets = [
-    process.env.JWT_SECRET,
-    'erm6_jwt_secret',
-    'erm6_jwt_secret_key_2026_authentication',
-  ].filter(Boolean) as string[];
-
-  for (const secret of secrets) {
-    try {
-      const decoded = jwt.verify(token, secret) as JwtUserPayload;
-      req.user = decoded;
-      next();
-      return;
-    } catch {
-      // Thử secret tiếp theo
-    }
+  const decoded = verifyJwtToken(token);
+  if (decoded) {
+    req.user = decoded;
+    next();
+    return;
   }
 
   res.status(401).json({ success: false, message: 'Invalid or expired token.' });

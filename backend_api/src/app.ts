@@ -13,6 +13,11 @@ app.use(express.urlencoded({ extended: true }));
 // Cho phép Flutter / Web truy cập trực tiếp file ảnh đã upload qua URL
 app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
+import realtimeRoutes from "./core/realtime/realtime.route";
+import { realtimeMutationMiddleware } from "./core/realtime/realtime.hub";
+app.use("/api/realtime", realtimeRoutes);
+app.use("/api", realtimeMutationMiddleware);
+
 // Health check route
 app.get("/", (req: Request, res: Response) => {
   res.status(200).json({ success: true, message: "ERM-6 API Server is running!" });

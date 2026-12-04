@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Search, Eye, Compass, Loader2, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { teacherApiService } from '../../services/teacherApiService';
 import { StudentDetailModal } from './components/StudentDetailModal';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 export interface RealTeacherStudent {
   id: number;
@@ -26,55 +27,58 @@ export const ClassStudentListPage: React.FC = () => {
   const [classFilter, setClassFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
 
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
       setLoading(true);
       setError(null);
-      const clsRes = await teacherApiService.getMyClasses();
-      if (!mounted) return;
-      if (!clsRes.success || !Array.isArray(clsRes.data)) {
+    }
+    const clsRes = await teacherApiService.getMyClasses();
+    if (!clsRes.success || !Array.isArray(clsRes.data)) {
+      if (!silent) {
         setError(clsRes.message || 'Không tải được danh sách lớp.');
         setLoading(false);
-        return;
       }
-      const clsList = clsRes.data;
-      setClasses(clsList);
+      return;
+    }
+    const clsList = clsRes.data;
+    setClasses(clsList);
 
-      const studentResponses = await Promise.all(
-        clsList.map((c: any) => teacherApiService.getClassStudents(c.id)),
-      );
-      if (!mounted) return;
+    const studentResponses = await Promise.all(
+      clsList.map((c: any) => teacherApiService.getClassStudents(c.id)),
+    );
 
-      const combined: RealTeacherStudent[] = [];
-      clsList.forEach((c: any, idx: number) => {
-        const res = studentResponses[idx];
-        const rows = Array.isArray(res?.data?.students)
-          ? res.data.students
-          : Array.isArray(res?.data)
-            ? res.data
-            : [];
-        for (const s of rows) {
-          combined.push({
-            id: s.id,
-            fullName: s.fullName || 'Học sinh',
-            email: s.email || '',
-            phoneNumber: s.phoneNumber || '',
-            parentPhone: s.parentPhone || '',
-            classId: c.id,
-            className: c.name,
-            isActive: s.isActive !== false,
-          });
-        }
-      });
-      setStudents(combined);
-      setLoading(false);
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
+    const combined: RealTeacherStudent[] = [];
+    clsList.forEach((c: any, idx: number) => {
+      const res = studentResponses[idx];
+      const rows = Array.isArray(res?.data?.students)
+        ? res.data.students
+        : Array.isArray(res?.data)
+          ? res.data
+          : [];
+      for (const s of rows) {
+        combined.push({
+          id: s.id,
+          fullName: s.fullName || 'Học sinh',
+          email: s.email || '',
+          phoneNumber: s.phoneNumber || '',
+          parentPhone: s.parentPhone || '',
+          classId: c.id,
+          className: c.name,
+          isActive: s.isActive !== false,
+        });
+      }
+    });
+    setStudents(combined);
+    setSelectedStudent((prev) => (prev ? combined.find((s) => s.id === prev.id) || prev : null));
+    setError(null);
+    if (!silent) setLoading(false);
   }, []);
+
+  useEffect(() => {
+    load(false);
+  }, [load]);
+
+  useRealtimeRefresh(['classes', 'users', 'family', 'profile'], () => load(true));
 
   const filteredStudents = students.filter((s) => {
     const q = searchQuery.toLowerCase();

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { userService, BackendUser, formatDateVN } from '../../services/userService';
 import { ImportExcelModal } from './components/ImportExcelModal';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 interface StudentRow {
   rawId: number;
@@ -100,20 +101,22 @@ export const StudentListPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
-  const fetchStudents = useCallback(async () => {
-    setIsLoading(true);
+  const fetchStudents = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     const res = await userService.getUsersByRole(3);
-    setIsLoading(false);
+    if (!silent) setIsLoading(false);
     if (res.success && res.data) {
       setStudents(res.data.map(mapBackendStudent));
-    } else {
+    } else if (!silent) {
       showToast(res.message || 'Không thể tải danh sách học sinh!');
     }
   }, []);
 
   useEffect(() => {
-    fetchStudents();
+    fetchStudents(false);
   }, [fetchStudents]);
+
+  useRealtimeRefresh(['users', 'classes', 'family', 'profile'], () => fetchStudents(true));
 
   const handleConfirmToggleLock = async () => {
     if (!lockingStudent) return;

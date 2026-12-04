@@ -28,6 +28,8 @@ class ApiClient {
     final token = AuthService.currentToken ?? '';
     return {
       if (isJson) 'Content-Type': 'application/json',
+      'Cache-Control': 'no-cache',
+      'Pragma': 'no-cache',
       if (token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
   }

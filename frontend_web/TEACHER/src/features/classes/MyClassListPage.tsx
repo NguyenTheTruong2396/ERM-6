@@ -1,50 +1,53 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Users, BookOpen, Award, ArrowRight, ChevronRight, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { teacherApiService } from '../../services/teacherApiService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 export const MyClassListPage: React.FC = () => {
   const [classes, setClasses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
       setLoading(true);
       setError(null);
-      const [ovRes, myClsRes] = await Promise.all([
-        teacherApiService.getAnalyticsOverview(),
-        teacherApiService.getMyClasses(),
-      ]);
-      if (!mounted) return;
-      const summaries: any[] = ovRes.success && ovRes.data?.classSummaries ? ovRes.data.classSummaries : [];
-      if (summaries.length > 0) {
-        setClasses(summaries);
-      } else if (myClsRes.success && Array.isArray(myClsRes.data)) {
-        setClasses(
-          myClsRes.data.map((c: any) => ({
-            classId: c.id,
-            className: c.name,
-            schoolYear: c.schoolYear,
-            studentCount: c.studentCount ?? 0,
-            averageScore: 0,
-            submissionRate: 0,
-            currentUnit: null,
-            gradeDistribution: { excellent: 0, good: 0, average: 0, weak: 0 },
-          })),
-        );
-      } else if (!ovRes.success) {
-        setError(ovRes.message || 'Không tải được danh sách lớp phụ trách.');
-      }
-      setLoading(false);
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
+    }
+    const [ovRes, myClsRes] = await Promise.all([
+      teacherApiService.getAnalyticsOverview(),
+      teacherApiService.getMyClasses(),
+    ]);
+    const summaries: any[] = ovRes.success && ovRes.data?.classSummaries ? ovRes.data.classSummaries : [];
+    if (summaries.length > 0) {
+      setClasses(summaries);
+      setError(null);
+    } else if (myClsRes.success && Array.isArray(myClsRes.data)) {
+      setClasses(
+        myClsRes.data.map((c: any) => ({
+          classId: c.id,
+          className: c.name,
+          schoolYear: c.schoolYear,
+          studentCount: c.studentCount ?? 0,
+          averageScore: 0,
+          submissionRate: 0,
+          currentUnit: null,
+          gradeDistribution: { excellent: 0, good: 0, average: 0, weak: 0 },
+        })),
+      );
+      setError(null);
+    } else if (!ovRes.success && !silent) {
+      setError(ovRes.message || 'Không tải được danh sách lớp phụ trách.');
+    }
+    if (!silent) setLoading(false);
   }, []);
+
+  useEffect(() => {
+    load(false);
+  }, [load]);
+
+  useRealtimeRefresh(['classes', 'users', 'tests', 'lessons', 'analytics'], () => load(true));
 
   return (
     <div className="space-y-8 font-sans pb-10 select-none">

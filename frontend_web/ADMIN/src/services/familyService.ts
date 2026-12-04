@@ -42,6 +42,8 @@ const getAuthHeaders = (): HeadersInit => {
   const token = localStorage.getItem('token');
   return {
     'Content-Type': 'application/json',
+    'Cache-Control': 'no-cache',
+    Pragma: 'no-cache',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 };
@@ -63,6 +65,7 @@ export const familyService = {
 
       const res = await fetch(`${API_BASE}/family/links?${query.toString()}`, {
         method: 'GET',
+        cache: 'no-store',
         headers: getAuthHeaders(),
       });
       const json = await res.json();

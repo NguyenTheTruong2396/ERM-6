@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/realtime_service.dart';
 import '../services/parent_analytics_service.dart';
 import '../widgets/child_selector_sheet.dart';
 
@@ -25,11 +26,22 @@ class _ChildProgressScreenState extends State<ChildProgressScreen> {
   String? _error;
   Map<String, dynamic>? _analyticsData;
   Map<String, dynamic>? _aiStudyPlan;
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
     super.initState();
     _loadData();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['analytics', 'lessons', 'tests', 'roadmap', 'family', 'users'],
+      () => _loadData(silent: true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _unsubRealtime?.call();
+    super.dispose();
   }
 
   @override
@@ -40,12 +52,14 @@ class _ChildProgressScreenState extends State<ChildProgressScreen> {
     }
   }
 
-  Future<void> _loadData() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-      _aiStudyPlan = null;
-    });
+  Future<void> _loadData({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+        _aiStudyPlan = null;
+      });
+    }
 
     final analyticsRes = await ParentAnalyticsService.getChildAnalytics(widget.activeChild.id);
     if (!mounted) return;
@@ -53,6 +67,7 @@ class _ChildProgressScreenState extends State<ChildProgressScreen> {
     if (analyticsRes['success'] == true && analyticsRes['data'] is Map<String, dynamic>) {
       setState(() {
         _analyticsData = analyticsRes['data'] as Map<String, dynamic>;
+        _error = null;
         _isLoading = false;
       });
       // Gợi ý AI không chặn luồng hiển thị chính nếu Ollama đang tắt
@@ -60,7 +75,7 @@ class _ChildProgressScreenState extends State<ChildProgressScreen> {
       if (mounted && aiRes['success'] == true && aiRes['data'] is Map<String, dynamic>) {
         setState(() => _aiStudyPlan = aiRes['data'] as Map<String, dynamic>);
       }
-    } else {
+    } else if (!silent) {
       setState(() {
         _analyticsData = null;
         _error = analyticsRes['message']?.toString() ?? 'Không tải được dữ liệu năng lực học sinh.';

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/realtime_service.dart';
 import '../services/lesson_service.dart';
 import '../services/test_service.dart';
 import '../widgets/unit_card_widget.dart';
@@ -31,12 +32,17 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
   bool _isLoading = true;
   List _dbUnits = [];
   Map<String, bool> _milestoneUnlocked = {};
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: widget.selectedVolume - 1);
     _loadData();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['lessons', 'tests', 'analytics', 'classes'],
+      _loadData,
+    );
   }
 
   Future<void> _loadData() async {
@@ -50,28 +56,30 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
     final unitRes = results[0];
     final milestoneRes = results[1];
 
-    final List parsedUnits = [];
+    List? parsedUnits;
     if (unitRes['success'] == true && unitRes['data'] is List) {
-    for (final item in unitRes['data'] as List) {
-    if (item is Map<String, dynamic>) {
-    parsedUnits.add(item);
-    }
-    }
+      parsedUnits = [];
+      for (final item in unitRes['data'] as List) {
+        if (item is Map<String, dynamic>) {
+          parsedUnits.add(item);
+        }
+      }
     }
 
-    final Map<String, bool> unlockedMap = {};
+    Map<String, bool>? unlockedMap;
     if (milestoneRes['success'] == true && milestoneRes['data'] is List) {
-    for (final m in milestoneRes['data'] as List) {
-    if (m is Map<String, dynamic> && m['code'] != null) {
-    unlockedMap[m['code'].toString()] = m['isUnlocked'] == true;
-    }
-    }
+      unlockedMap = {};
+      for (final m in milestoneRes['data'] as List) {
+        if (m is Map<String, dynamic> && m['code'] != null) {
+          unlockedMap[m['code'].toString()] = m['isUnlocked'] == true;
+        }
+      }
     }
 
     setState(() {
-    _dbUnits = parsedUnits;
-    _milestoneUnlocked = unlockedMap;
-    _isLoading = false;
+      if (parsedUnits != null) _dbUnits = parsedUnits;
+      if (unlockedMap != null) _milestoneUnlocked = unlockedMap;
+      _isLoading = false;
     });
   }
 
@@ -92,6 +100,7 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
 
   @override
   void dispose() {
+    _unsubRealtime?.call();
     _pageController.dispose();
     super.dispose();
   }
@@ -446,7 +455,9 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
                   final unitTitle = u['title']?.toString() ?? 'Unit';
                   final totalLessons = (u['totalLessons'] as num?)?.toInt() ?? 0;
                   final completedLessons = (u['completedLessons'] as num?)?.toInt() ?? 0;
-                  final isReview = unitNumber == null;
+                  final isReview = unitNumber == null ||
+                      unitNumber > 12 ||
+                      unitTitle.toLowerCase().startsWith('review');
 
                   if (isReview) {
                     final mCode = _milestoneCodeForReviewId(dbId);

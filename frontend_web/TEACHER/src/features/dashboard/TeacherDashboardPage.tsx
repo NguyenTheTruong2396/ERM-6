@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Users, School, CheckCircle2, Award, AlertTriangle,
@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { teacherApiService } from '../../services/teacherApiService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 export const TeacherDashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -15,31 +16,35 @@ export const TeacherDashboardPage: React.FC = () => {
   const [scoreDist, setScoreDist] = useState<any>(null);
   const [gaps, setGaps] = useState<any[]>([]);
 
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
       setLoading(true);
       setError(null);
-      const [ovRes, sdRes, gapRes] = await Promise.all([
-        teacherApiService.getAnalyticsOverview(),
-        teacherApiService.getScoreDistribution(),
-        teacherApiService.getKnowledgeGaps({ limit: 5 }),
-      ]);
-      if (!mounted) return;
-      if (!ovRes.success) {
-        setError(ovRes.message || 'Không tải được dữ liệu tổng quan.');
-      } else {
-        setOverview(ovRes.data);
-      }
-      if (sdRes.success) setScoreDist(sdRes.data);
-      if (gapRes.success && gapRes.data?.items) setGaps(gapRes.data.items);
-      setLoading(false);
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
+    }
+    const [ovRes, sdRes, gapRes] = await Promise.all([
+      teacherApiService.getAnalyticsOverview(),
+      teacherApiService.getScoreDistribution(),
+      teacherApiService.getKnowledgeGaps({ limit: 5 }),
+    ]);
+    if (!ovRes.success) {
+      if (!silent) setError(ovRes.message || 'Không tải được dữ liệu tổng quan.');
+    } else {
+      setOverview(ovRes.data);
+      setError(null);
+    }
+    if (sdRes.success) setScoreDist(sdRes.data);
+    if (gapRes.success && gapRes.data?.items) setGaps(gapRes.data.items);
+    if (!silent) setLoading(false);
   }, []);
+
+  useEffect(() => {
+    load(false);
+  }, [load]);
+
+  useRealtimeRefresh(
+    ['classes', 'users', 'tests', 'lessons', 'analytics', 'roadmap'],
+    () => load(true),
+  );
 
   const summary = overview?.summary || {};
   const classSummaries: any[] = overview?.classSummaries || [];

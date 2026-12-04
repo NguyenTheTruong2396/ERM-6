@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Clock, Sparkles, Loader2, Award, AlertTriangle } from 'lucide-react';
 import { teacherApiService } from '../../services/teacherApiService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 export const StudentRoadmapDetailPage: React.FC = () => {
   const { studentId } = useParams<{ studentId: string }>();
@@ -11,28 +12,33 @@ export const StudentRoadmapDetailPage: React.FC = () => {
   const [roadmaps, setRoadmaps] = useState<any[]>([]);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-  const loadData = async () => {
+  const loadData = useCallback(async (silent = false) => {
     if (!studentId) return;
-    setLoading(true);
-    setError(null);
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     const [anRes, rmRes] = await Promise.all([
       teacherApiService.getStudentAnalytics(studentId),
       teacherApiService.getStaffRoadmaps({ studentId: Number(studentId), limit: 100 }),
     ]);
     if (anRes.success && anRes.data) {
       setAnalytics(anRes.data);
-    } else {
+      setError(null);
+    } else if (!silent) {
       setError(anRes.message || 'Không tải được thông tin học sinh.');
     }
     if (rmRes.success && Array.isArray(rmRes.data)) {
       setRoadmaps(rmRes.data);
     }
-    setLoading(false);
-  };
+    if (!silent) setLoading(false);
+  }, [studentId]);
 
   useEffect(() => {
-    loadData();
-  }, [studentId]);
+    loadData(false);
+  }, [loadData]);
+
+  useRealtimeRefresh(['roadmap', 'tests', 'lessons', 'analytics', 'classes', 'users'], () => loadData(true));
 
   const handleToggleStatus = async (item: any) => {
     const nextStatus = item.status === 'COMPLETED' ? 'IN_PROGRESS' : 'COMPLETED';

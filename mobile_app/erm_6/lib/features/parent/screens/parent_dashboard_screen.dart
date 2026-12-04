@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/realtime_service.dart';
 import '../services/parent_analytics_service.dart';
 import '../widgets/child_selector_sheet.dart';
 
@@ -27,11 +28,22 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
   bool _isLoading = true;
   String? _error;
   Map<String, dynamic>? _analyticsData;
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
     super.initState();
     _loadChildAnalytics();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['analytics', 'lessons', 'tests', 'roadmap', 'family', 'users', 'classes'],
+      () => _loadChildAnalytics(silent: true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _unsubRealtime?.call();
+    super.dispose();
   }
 
   @override
@@ -42,11 +54,13 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
     }
   }
 
-  Future<void> _loadChildAnalytics() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
+  Future<void> _loadChildAnalytics({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
 
     final res = await ParentAnalyticsService.getChildAnalytics(widget.activeChild.id);
     if (!mounted) return;
@@ -54,9 +68,10 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
     if (res['success'] == true && res['data'] is Map<String, dynamic>) {
       setState(() {
         _analyticsData = res['data'] as Map<String, dynamic>;
+        _error = null;
         _isLoading = false;
       });
-    } else {
+    } else if (!silent) {
       setState(() {
         _analyticsData = null;
         _error = res['message']?.toString() ?? 'Không tải được dữ liệu học tập.';

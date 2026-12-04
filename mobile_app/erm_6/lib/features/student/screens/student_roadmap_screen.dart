@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/realtime_service.dart';
 import '../services/lesson_service.dart';
 import '../services/roadmap_service.dart';
 import '../services/submission_service.dart';
@@ -25,11 +26,22 @@ class _StudentRoadmapScreenState extends State<StudentRoadmapScreen> {
   Map<int, int> _unitDbIdByNumber = {};
   Map<int, int> _reviewDbIdByNumber = {};
   List<Map<String, dynamic>> _examHistory = [];
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
     super.initState();
     _loadRoadmapData();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['roadmap', 'lessons', 'tests', 'analytics', 'classes'],
+      _loadRoadmapData,
+    );
+  }
+
+  @override
+  void dispose() {
+    _unsubRealtime?.call();
+    super.dispose();
   }
 
   Future<void> _loadRoadmapData() async {
@@ -46,24 +58,29 @@ class _StudentRoadmapScreenState extends State<StudentRoadmapScreen> {
     final unitsRes = results[2];
     final historyRes = results[3];
 
-    final List<Map<String, dynamic>> parsedRoadmaps = [];
+    List<Map<String, dynamic>>? parsedRoadmaps;
     if (roadmapRes['success'] == true && roadmapRes['data'] is List) {
+      parsedRoadmaps = [];
       for (final item in roadmapRes['data'] as List) {
         if (item is Map<String, dynamic>) parsedRoadmaps.add(item);
       }
     }
 
-    final List<Map<String, dynamic>> parsedHistory = [];
+    List<Map<String, dynamic>>? parsedHistory;
     if (historyRes['success'] == true && historyRes['data'] is List) {
+      parsedHistory = [];
       for (final item in historyRes['data'] as List) {
         if (item is Map<String, dynamic>) parsedHistory.add(item);
       }
     }
 
-    final Map<int, String> unitStatusMap = {};
-    final Map<int, int> unitDbMap = {};
-    final Map<int, int> reviewDbMap = {};
+    Map<int, String>? unitStatusMap;
+    Map<int, int>? unitDbMap;
+    Map<int, int>? reviewDbMap;
     if (unitsRes['success'] == true && unitsRes['data'] is List) {
+      unitStatusMap = {};
+      unitDbMap = {};
+      reviewDbMap = {};
       bool foundCurrent = false;
       for (final u in unitsRes['data'] as List) {
         if (u is! Map<String, dynamic>) continue;
@@ -93,14 +110,14 @@ class _StudentRoadmapScreenState extends State<StudentRoadmapScreen> {
     }
 
     setState(() {
-      _aiRoadmaps = parsedRoadmaps;
-      _summary = summaryRes['success'] == true && summaryRes['data'] is Map<String, dynamic>
-          ? summaryRes['data'] as Map<String, dynamic>
-          : null;
-      _unitStatusByNumber = unitStatusMap;
-      _unitDbIdByNumber = unitDbMap;
-      _reviewDbIdByNumber = reviewDbMap;
-      _examHistory = parsedHistory;
+      if (parsedRoadmaps != null) _aiRoadmaps = parsedRoadmaps;
+      if (summaryRes['success'] == true && summaryRes['data'] is Map<String, dynamic>) {
+        _summary = summaryRes['data'] as Map<String, dynamic>;
+      }
+      if (unitStatusMap != null) _unitStatusByNumber = unitStatusMap;
+      if (unitDbMap != null) _unitDbIdByNumber = unitDbMap;
+      if (reviewDbMap != null) _reviewDbIdByNumber = reviewDbMap;
+      if (parsedHistory != null) _examHistory = parsedHistory;
       _isLoading = false;
     });
   }

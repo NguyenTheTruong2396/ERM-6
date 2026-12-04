@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/family_service.dart';
+import '../../../core/services/realtime_service.dart';
 import '../../../core/services/user_service.dart';
 import '../../../core/utils/logout_helper.dart';
 import '../services/analytics_service.dart';
@@ -45,6 +46,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   int _totalUnits = 12;
   double _averageScore = 0;
   int _totalExamsTaken = 0;
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
@@ -54,6 +56,16 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     _isSchool = widget.isSchoolStudent;
     _applyUserMap(AuthService.currentUser);
     _refreshAllData();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['users', 'profile', 'classes', 'family', 'lessons', 'tests', 'analytics'],
+      _refreshAllData,
+    );
+  }
+
+  @override
+  void dispose() {
+    _unsubRealtime?.call();
+    super.dispose();
   }
 
   Future<void> _refreshAllData() async {
@@ -68,16 +80,31 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   Future<void> _fetchStudentClass() async {
     final res = await StudentClassService.getMyClass();
     if (!mounted) return;
-    if (res['success'] == true && res['data'] is Map<String, dynamic>) {
-      final d = res['data'] as Map<String, dynamic>;
-      final name = d['name']?.toString().trim() ?? '';
-      final schoolYear = d['schoolYear']?.toString().trim() ?? '';
-      if (name.isNotEmpty) {
+    if (res['success'] == true) {
+      final data = res['data'];
+      if (data is Map<String, dynamic>) {
+        final name = data['name']?.toString().trim() ?? '';
+        final schoolYear = data['schoolYear']?.toString().trim() ?? '';
         setState(() {
-          _isSchool = true;
-          _className = schoolYear.isNotEmpty ? '$name ($schoolYear)' : name;
+          if (name.isNotEmpty) {
+            _isSchool = true;
+            _className = schoolYear.isNotEmpty ? '$name ($schoolYear)' : name;
+          } else {
+            _className = 'Chưa xếp lớp';
+            _isSchool = (_parentPhone != 'Chưa cập nhật') || _linkedParents.isNotEmpty;
+          }
+        });
+      } else {
+        setState(() {
+          _className = 'Chưa xếp lớp';
+          _isSchool = (_parentPhone != 'Chưa cập nhật') || _linkedParents.isNotEmpty;
         });
       }
+    } else if (res['statusCode'] == 404) {
+      setState(() {
+        _className = 'Chưa xếp lớp';
+        _isSchool = (_parentPhone != 'Chưa cập nhật') || _linkedParents.isNotEmpty;
+      });
     }
   }
 
@@ -146,12 +173,14 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
         _className = rawClassName.toString().trim();
       } else if (classId != null) {
         _className = 'Lớp ID: $classId';
+      } else {
+        _className = 'Chưa xếp lớp';
       }
-      if (hasParentPhone) {
-        _parentPhone = pPhone.toString();
-      }
+      _parentPhone = hasParentPhone ? pPhone.toString() : 'Chưa cập nhật';
       if (rawAvatar != null && rawAvatar.toString().trim().isNotEmpty) {
         _avatarUrl = UserService.resolveAvatarUrl(rawAvatar.toString());
+      } else {
+        _avatarUrl = null;
       }
     });
   }
@@ -186,8 +215,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
 
       setState(() {
         _linkedParents = list;
-        if (list.isNotEmpty) _isSchool = true;
-        if (linkedClassName != null) _className = linkedClassName!;
+        _isSchool = list.isNotEmpty || _className != 'Chưa xếp lớp' || _parentPhone != 'Chưa cập nhật';
+        if (linkedClassName != null) _className = linkedClassName;
       });
     }
   }

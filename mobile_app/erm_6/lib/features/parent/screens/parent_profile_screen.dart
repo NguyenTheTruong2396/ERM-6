@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/services/auth_service.dart';
+import '../../../core/services/realtime_service.dart';
 import '../../../core/services/user_service.dart';
 import '../../../core/utils/logout_helper.dart';
 import '../widgets/child_selector_sheet.dart';
@@ -36,6 +37,7 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
   String? _avatarUrl;
   File? _pickedLocalImage;
   bool _isUploadingAvatar = false;
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
@@ -43,6 +45,16 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
     _phoneNumber = widget.phoneNumber;
     _applyUserMap(AuthService.currentUser);
     _fetchLatestProfile();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['users', 'profile', 'family'],
+      _fetchLatestProfile,
+    );
+  }
+
+  @override
+  void dispose() {
+    _unsubRealtime?.call();
+    super.dispose();
   }
 
   void _applyUserMap(Map<String, dynamic>? user) {

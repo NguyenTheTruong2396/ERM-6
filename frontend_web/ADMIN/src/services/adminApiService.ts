@@ -4,6 +4,8 @@ function getAuthHeaders(isJson = true): HeadersInit {
   const token = localStorage.getItem('token');
   return {
     ...(isJson ? { 'Content-Type': 'application/json' } : {}),
+    'Cache-Control': 'no-cache',
+    Pragma: 'no-cache',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
@@ -14,6 +16,7 @@ async function requestJson<T = any>(
 ): Promise<{ success: boolean; message?: string; data?: T; pagination?: any }> {
   try {
     const res = await fetch(`${API_BASE}${path}`, {
+      cache: options.cache ?? 'no-store',
       ...options,
       headers: {
         ...getAuthHeaders(options.body !== undefined),

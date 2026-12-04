@@ -37,6 +37,8 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
   bool _isLoading = true;
   bool _isCompleting = false;
   String? _playingKey;
+  Duration _audioPosition = Duration.zero;
+  Duration _audioDuration = Duration.zero;
   String? _recordingWordKey;
   String? _evaluatingWordKey;
   bool _hasCompletedPractice = false;
@@ -72,7 +74,22 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
       if (mounted) setState(() => _playingKey = null);
     });
     _audioPlayer.onPlayerComplete.listen((_) {
-      if (mounted) setState(() => _playingKey = null);
+      if (mounted) {
+        setState(() {
+          _playingKey = null;
+          _audioPosition = Duration.zero;
+        });
+      }
+    });
+    _audioPlayer.onDurationChanged.listen((d) {
+      if (mounted && _playingKey != null) {
+        setState(() => _audioDuration = d);
+      }
+    });
+    _audioPlayer.onPositionChanged.listen((p) {
+      if (mounted && _playingKey != null) {
+        setState(() => _audioPosition = p);
+      }
     });
   }
 
@@ -248,6 +265,14 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
     _answerBook = answers;
     _isLoading = false;
     });
+  }
+
+  List _extractActivityItems(Map act) {
+    final rawItems = act['items'] is List ? act['items'] as List : const [];
+    if (rawItems.isNotEmpty) return rawItems;
+    final rawPrompts = act['prompts'] is List ? act['prompts'] as List : const [];
+    if (rawPrompts.isNotEmpty) return rawPrompts;
+    return const [];
   }
 
   TextEditingController _getController(String key) {
@@ -883,8 +908,8 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
           }
         }
 
-        // 4. Dạng danh sách câu hỏi (items)
-        final items = act['items'] is List ? act['items'] as List : [];
+        // 4. Dạng danh sách câu hỏi (items hoặc prompts/cues)
+        final items = _extractActivityItems(act);
         if (items.isNotEmpty && type != 'circle_items' && type != 'ordering') {
           final isTf = _isTfType(type);
           final isTick = _isTickType(type);
@@ -1421,6 +1446,15 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
           ),
         ],
 
+        if (_extractAudioSource(section).isNotEmpty) ...[
+          _buildAudioPlayerWidget(
+            _extractAudioSource(section),
+            'sec_${sIdx}_mp3',
+            title: name.isNotEmpty ? 'File nghe $name (.mp3)' : null,
+          ),
+          const SizedBox(height: 10),
+        ],
+
         for (final img in _extractImagesFromMap(section)) ...[
           _buildExerciseImageWidget(img['src']!, caption: img['caption']),
           const SizedBox(height: 10),
@@ -1621,12 +1655,12 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
         RegExp(r'\.(png|jpe?g|webp|gif)(\?.*)?$').hasMatch(t);
   }
 
-  String _resolveImageUrl(String src) {
+  String _resolveMediaUrl(String src, {required String defaultSubdir, bool isAudio = false}) {
     final trimmed = src.trim();
-    // Tự chuyển link chia sẻ Google Drive (file/d/<ID>/view) sang link ảnh trực tiếp
     final driveMatch = RegExp(r'drive\.google\.com/file/d/([a-zA-Z0-9_-]+)').firstMatch(trimmed);
     if (driveMatch != null) {
-      return 'https://drive.google.com/uc?export=view&id=${driveMatch.group(1)}';
+      final exportMode = isAudio ? 'download' : 'view';
+      return 'https://drive.google.com/uc?export=$exportMode&id=${driveMatch.group(1)}';
     }
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('assets/')) {
       return trimmed;
@@ -1637,7 +1671,166 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
     if (trimmed.startsWith('uploads/')) {
       return '${ApiClient.serverOrigin}/$trimmed';
     }
-    return '${ApiClient.serverOrigin}/uploads/exercises/$trimmed';
+    return '${ApiClient.serverOrigin}/uploads/$defaultSubdir/$trimmed';
+  }
+
+  String _resolveImageUrl(String src) => _resolveMediaUrl(src, defaultSubdir: 'exercises');
+
+  String _resolveAudioUrl(String src) => _resolveMediaUrl(src, defaultSubdir: 'audio', isAudio: true);
+
+  String _extractAudioSource(Map raw) {
+    for (final k in ['audio_url', 'audioUrl', 'audio', 'mp3', 'audio_file']) {
+      final v = (raw[k] ?? '').toString().trim();
+      if (v.isNotEmpty) return v;
+    }
+    final track = (raw['audio_track'] ?? '').toString().trim();
+    if (track.isNotEmpty &&
+        (track.startsWith('http://') ||
+            track.startsWith('https://') ||
+            track.startsWith('/') ||
+            track.startsWith('assets/') ||
+            track.startsWith('uploads/') ||
+            RegExp(r'\.(mp3|wav|m4a|ogg|aac)(\?.*)?$', caseSensitive: false).hasMatch(track))) {
+      return track;
+    }
+    return '';
+  }
+
+  String _formatAudioDuration(Duration d) {
+    final mins = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final secs = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  Future<void> _togglePlayAudio(String audioKey, String src) async {
+    if (_playingKey == audioKey) {
+      await _audioPlayer.stop();
+      if (mounted) {
+        setState(() {
+          _playingKey = null;
+          _audioPosition = Duration.zero;
+        });
+      }
+      return;
+    }
+
+    await _tts.stop();
+    await _audioPlayer.stop();
+
+    final resolved = _resolveAudioUrl(src);
+    if (mounted) {
+      setState(() {
+        _playingKey = audioKey;
+        _audioPosition = Duration.zero;
+        _audioDuration = Duration.zero;
+      });
+    }
+
+    try {
+      if (resolved.startsWith('assets/')) {
+        await _audioPlayer.play(AssetSource(resolved.substring('assets/'.length)));
+      } else {
+        await _audioPlayer.play(UrlSource(resolved));
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _playingKey = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Không phát được file âm thanh: $src')),
+        );
+      }
+    }
+  }
+
+  Widget _buildAudioPlayerWidget(String src, String audioKey, {String? title}) {
+    final isPlaying = _playingKey == audioKey;
+    final totalMs = _audioDuration.inMilliseconds;
+    final posMs = _audioPosition.inMilliseconds.clamp(0, totalMs > 0 ? totalMs : 0);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: isPlaying ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isPlaying ? _primaryBlue : const Color(0xFFBFDBFE),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              GestureDetector(
+                onTap: () => _togglePlayAudio(audioKey, src),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: isPlaying ? const Color(0xFFDC2626) : _primaryBlue,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title?.isNotEmpty == true ? title! : 'File nghe bài học (.mp3)',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: _textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isPlaying
+                          ? (_audioDuration > Duration.zero
+                              ? '${_formatAudioDuration(_audioPosition)} / ${_formatAudioDuration(_audioDuration)}'
+                              : 'Đang phát...')
+                          : 'Bấm để nghe file audio',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: isPlaying ? _primaryBlue : _textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (isPlaying && totalMs > 0) ...[
+            const SizedBox(height: 4),
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 3,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+              ),
+              child: Slider(
+                value: posMs.toDouble(),
+                max: totalMs.toDouble(),
+                activeColor: _primaryBlue,
+                inactiveColor: const Color(0xFFCBD5E1),
+                onChanged: (v) async {
+                  await _audioPlayer.seek(Duration(milliseconds: v.round()));
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   List<Map<String, String>> _extractImagesFromMap(Map raw) {
@@ -2809,7 +3002,7 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
     final type = (act['type'] ?? '').toString();
     final instruction = (act['instruction'] ?? '').toString().trim();
     final lines = act['lines'] is List ? act['lines'] as List : [];
-    final items = act['items'] is List ? act['items'] as List : [];
+    final items = _extractActivityItems(act);
     final wordBox = act['word_box'] is List ? act['word_box'] as List : [];
     final words = act['words'] is List ? act['words'] as List : [];
     final sentences = act['sentences'] is List ? act['sentences'] as List : [];
@@ -2835,6 +3028,7 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
     final isWordOrdering = type == 'word_ordering' && items.isNotEmpty;
     final isTickTableMatrix = type == 'reading_tick_table' || type == 'tick_table_listening';
     final isCircleItems = type == 'circle_items' && items.isNotEmpty;
+    final activityAudio = _extractAudioSource(act);
     final activityImages = _extractImagesFromMap(act);
     final numberedPictures = act['numbered_pictures'] is List ? act['numbered_pictures'] as List : const [];
     final isPictureBlankActivity = items.isEmpty && !hasInteractiveMatching && numberedPictures.isNotEmpty;
@@ -2931,6 +3125,11 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
               ],
             ],
           ),
+
+          if (activityAudio.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _buildAudioPlayerWidget(activityAudio, '${prefixKey}_mp3'),
+          ],
 
           if (activityImages.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -3606,6 +3805,7 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                             rawItem['text'] ??
                             rawItem['question'] ??
                             rawItem['description'] ??
+                            rawItem['cues'] ??
                             '')
                         .toString()
                         .trim();

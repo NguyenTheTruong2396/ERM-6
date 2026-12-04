@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { familyService, FamilyLinkItem } from '../../services/familyService';
 import { userService, BackendUser, formatDateVN } from '../../services/userService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 export const ParentStudentLinkPage: React.FC = () => {
   const [links, setLinks] = useState<FamilyLinkItem[]>([]);
@@ -50,8 +51,8 @@ export const ParentStudentLinkPage: React.FC = () => {
   };
 
   // Tải đồng thời danh sách liên kết, phụ huynh (roleId=4) và học sinh (roleId=3)
-  const fetchAllData = async () => {
-    setIsLoading(true);
+  const fetchAllData = async (silent = false) => {
+    if (!silent) setIsLoading(true);
     const [linksRes, parentsRes, studentsRes] = await Promise.all([
       familyService.getAllLinks({ limit: 500 }),
       userService.getUsersByRole(4),
@@ -60,7 +61,7 @@ export const ParentStudentLinkPage: React.FC = () => {
 
     if (linksRes.success && linksRes.data) {
       setLinks(linksRes.data.items);
-    } else {
+    } else if (!silent) {
       showToast(linksRes.message || 'Không tải được danh sách liên kết!', 'error');
     }
 
@@ -70,12 +71,14 @@ export const ParentStudentLinkPage: React.FC = () => {
     if (studentsRes.success && studentsRes.data) {
       setStudents(studentsRes.data);
     }
-    setIsLoading(false);
+    if (!silent) setIsLoading(false);
   };
 
   useEffect(() => {
-    fetchAllData();
+    fetchAllData(false);
   }, []);
+
+  useRealtimeRefresh(['family', 'users', 'profile'], () => fetchAllData(true));
 
   // Tự động ghép cặp theo SĐT phụ huynh
   const handleAutoLink = async () => {

@@ -12,6 +12,8 @@ const getAuthHeaders = (isJson = true): HeadersInit => {
   const token = authService.getToken();
   return {
     ...(isJson ? { 'Content-Type': 'application/json' } : {}),
+    'Cache-Control': 'no-cache',
+    Pragma: 'no-cache',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 };
@@ -22,6 +24,7 @@ export const userService = {
     try {
       const res = await fetch(`${API_BASE}/users/me`, {
         method: 'GET',
+        cache: 'no-store',
         headers: getAuthHeaders(true),
       });
       const json = await res.json();

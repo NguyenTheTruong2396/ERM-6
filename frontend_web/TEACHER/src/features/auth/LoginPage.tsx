@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, X, Sun, Moon, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { authService } from '../../services/authService';
+import { realtimeService } from '../../services/realtimeService';
 
 const ADMIN_PORTAL_URL = import.meta.env.VITE_ADMIN_URL || 'http://localhost:3000';
 
@@ -57,6 +58,7 @@ export const LoginPage: React.FC = () => {
           window.location.href = `${ADMIN_PORTAL_URL}/admin/dashboard?token=${encodedToken}&user=${encodedUser}`;
         }, 1000);
       } else if (user.roleId === 2) {
+        realtimeService.ensureConnected();
         setSuccessMessage(`Đăng nhập thành công! Chào mừng Giáo viên ${user.fullName}.`);
         setTimeout(() => {
           navigate('/teacher/dashboard');
