@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'realtime_service.dart';
 
 typedef JsonMap = Map<String, dynamic>;
 
@@ -289,6 +290,7 @@ class AuthService {
 
     if (token != null) {
       _currentToken = token.toString();
+      RealtimeService.ensureConnected();
     }
     if (user is JsonMap) {
       _currentUser = Map<String, dynamic>.from(user);
@@ -298,6 +300,7 @@ class AuthService {
 
   static Future<void> logout() async {
     final token = _currentToken;
+    RealtimeService.disconnect();
     _currentToken = null;
     _currentUser = null;
     userNotifier.value = null;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/realtime_service.dart';
 import '../services/analytics_service.dart';
 
 class KnowledgeAnalyticsScreen extends StatefulWidget {
@@ -18,18 +19,31 @@ class _KnowledgeAnalyticsScreenState extends State<KnowledgeAnalyticsScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   Map<String, dynamic>? _data;
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
     super.initState();
     _loadData();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['analytics', 'lessons', 'tests', 'roadmap'],
+      () => _loadData(silent: true),
+    );
   }
 
-  Future<void> _loadData() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  @override
+  void dispose() {
+    _unsubRealtime?.call();
+    super.dispose();
+  }
+
+  Future<void> _loadData({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     final res = await StudentAnalyticsService.getMyKnowledge();
     if (!mounted) return;
@@ -37,9 +51,10 @@ class _KnowledgeAnalyticsScreenState extends State<KnowledgeAnalyticsScreen> {
     if (res['success'] == true && res['data'] is Map<String, dynamic>) {
       setState(() {
         _data = res['data'] as Map<String, dynamic>;
+        _errorMessage = null;
         _isLoading = false;
       });
-    } else {
+    } else if (!silent) {
       setState(() {
         _errorMessage = res['message']?.toString() ?? 'Không tải được dữ liệu phân tích kiến thức.';
         _isLoading = false;

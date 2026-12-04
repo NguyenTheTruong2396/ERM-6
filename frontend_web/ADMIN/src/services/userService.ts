@@ -61,6 +61,8 @@ const getAuthHeaders = (isJson = true): HeadersInit => {
   const token = getToken();
   return {
     ...(isJson ? { 'Content-Type': 'application/json' } : {}),
+    'Cache-Control': 'no-cache',
+    Pragma: 'no-cache',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 };
@@ -74,10 +76,31 @@ const extractUsersList = (data: any): BackendUser[] => {
 };
 
 export const userService = {
+  async getMyProfile(): Promise<ApiResponse<BackendUser>> {
+    try {
+      const res = await fetch(`${API_BASE}/users/me`, {
+        method: 'GET',
+        cache: 'no-store',
+        headers: getAuthHeaders(true),
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        localStorage.setItem('user', JSON.stringify(json.data));
+      }
+      return json;
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.message || 'Không thể tải thông tin tài khoản!',
+      };
+    }
+  },
+
   async getUsersByRole(roleId: number): Promise<ApiResponse<BackendUser[]>> {
     try {
       const res = await fetch(`${API_BASE}/users?roleId=${roleId}&limit=500`, {
         method: 'GET',
+        cache: 'no-store',
         headers: getAuthHeaders(true),
       });
       const json = await res.json();

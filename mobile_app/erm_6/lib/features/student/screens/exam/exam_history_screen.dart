@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/realtime_service.dart';
 import '../../services/submission_service.dart';
 import 'test_result_screen.dart';
 
@@ -17,18 +18,31 @@ class _ExamHistoryScreenState extends State<ExamHistoryScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   List<Map<String, dynamic>> _items = [];
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
     super.initState();
     _loadHistory();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['tests', 'analytics'],
+      () => _loadHistory(silent: true),
+    );
   }
 
-  Future<void> _loadHistory() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  @override
+  void dispose() {
+    _unsubRealtime?.call();
+    super.dispose();
+  }
+
+  Future<void> _loadHistory({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     final res = await SubmissionService.getHistory();
     if (!mounted) return;
@@ -36,9 +50,10 @@ class _ExamHistoryScreenState extends State<ExamHistoryScreen> {
     if (res['success'] == true && res['data'] is List) {
       setState(() {
         _items = (res['data'] as List).whereType<Map<String, dynamic>>().toList();
+        _errorMessage = null;
         _isLoading = false;
       });
-    } else {
+    } else if (!silent) {
       setState(() {
         _errorMessage = res['message']?.toString() ?? 'Không tải được lịch sử bài kiểm tra.';
         _isLoading = false;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/realtime_service.dart';
 import '../services/roadmap_service.dart';
 
 class RoadmapDetailScreen extends StatefulWidget {
@@ -45,6 +46,7 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
   bool _isUpdating = false;
   bool _isLoadingDetail = false;
   bool _hasChanged = false;
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
@@ -55,11 +57,21 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
     _priorityLevel = widget.priorityLevel;
     if (widget.roadmapId != null) {
       _refreshDetail();
+      _unsubRealtime = RealtimeService.subscribe(
+        ['roadmap', 'analytics'],
+        () => _refreshDetail(silent: true),
+      );
     }
   }
 
-  Future<void> _refreshDetail() async {
-    setState(() => _isLoadingDetail = true);
+  @override
+  void dispose() {
+    _unsubRealtime?.call();
+    super.dispose();
+  }
+
+  Future<void> _refreshDetail({bool silent = false}) async {
+    if (!silent) setState(() => _isLoadingDetail = true);
     final res = await RoadmapService.getMyDetail(widget.roadmapId!);
     if (!mounted) return;
     if (res['success'] == true && res['data'] is Map<String, dynamic>) {

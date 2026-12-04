@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/services/family_service.dart';
+import '../../../core/services/realtime_service.dart';
 import '../widgets/child_selector_sheet.dart';
 import 'child_progress_screen.dart';
 import 'parent_dashboard_screen.dart';
@@ -28,18 +29,32 @@ class _ParentMainScreenState extends State<ParentMainScreen> {
   bool _isLoadingChildren = true;
   String? _errorMessage;
   List<ChildInfo> _childrenList = [];
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
     super.initState();
     _loadLinkedChildren();
+    RealtimeService.ensureConnected();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['family', 'users', 'classes', 'profile'],
+      () => _loadLinkedChildren(silent: true),
+    );
   }
 
-  Future<void> _loadLinkedChildren() async {
-    setState(() {
-      _isLoadingChildren = true;
-      _errorMessage = null;
-    });
+  @override
+  void dispose() {
+    _unsubRealtime?.call();
+    super.dispose();
+  }
+
+  Future<void> _loadLinkedChildren({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoadingChildren = true;
+        _errorMessage = null;
+      });
+    }
 
     final res = await FamilyService.getMyChildren();
     if (!mounted) return;
@@ -58,9 +73,10 @@ class _ParentMainScreenState extends State<ParentMainScreen> {
         if (_selectedChildIndex >= _childrenList.length) {
           _selectedChildIndex = 0;
         }
+        _errorMessage = null;
         _isLoadingChildren = false;
       });
-    } else {
+    } else if (!silent) {
       setState(() {
         _errorMessage = res['message']?.toString() ?? 'Không tải được danh sách học sinh';
         _isLoadingChildren = false;

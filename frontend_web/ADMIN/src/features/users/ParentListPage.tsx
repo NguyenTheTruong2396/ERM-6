@@ -4,6 +4,7 @@ import {
   Plus, Search, Eye, Edit3, Trash2, Phone, Link2, X, AlertTriangle, CheckCircle2, Loader2
 } from 'lucide-react';
 import { userService, BackendUser, formatDateVN } from '../../services/userService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 interface ParentRow {
   rawId: number;
@@ -74,13 +75,13 @@ export const ParentListPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
-  const fetchParents = useCallback(async () => {
-    setIsLoading(true);
+  const fetchParents = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     const [parentRes, studentRes] = await Promise.all([
       userService.getUsersByRole(4),
       userService.getUsersByRole(3),
     ]);
-    setIsLoading(false);
+    if (!silent) setIsLoading(false);
 
     if (parentRes.success && parentRes.data) {
       const studentList = studentRes.success && studentRes.data ? studentRes.data : [];
@@ -99,14 +100,16 @@ export const ParentListPage: React.FC = () => {
         return base;
       });
       setParents(mapped);
-    } else {
+    } else if (!silent) {
       showToast(parentRes.message || 'Không thể tải danh sách phụ huynh!');
     }
   }, []);
 
   useEffect(() => {
-    fetchParents();
+    fetchParents(false);
   }, [fetchParents]);
+
+  useRealtimeRefresh(['users', 'family', 'profile'], () => fetchParents(true));
 
   const handleConfirmDelete = async () => {
     if (!deletingParent) return;

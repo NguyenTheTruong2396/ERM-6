@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   LayoutGrid, GraduationCap, Users, AlertTriangle,
   Compass, X, LogOut
 } from 'lucide-react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { userService } from '../../services/userService';
+import { realtimeService, useRealtimeRefresh } from '../../services/realtimeService';
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -50,18 +52,33 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
   const [teacherProfile, setTeacherProfile] = useState<TeacherProfileData>(loadProfile);
 
+  const syncProfileFromBackend = useCallback(async () => {
+    const res = await userService.getMyProfile();
+    if (res.success && res.data) {
+      setTeacherProfile({
+        name: res.data.fullName || 'Giáo viên',
+        email: res.data.email || 'giaovien@erm6.edu.vn',
+        avatarUrl: res.data.avatarUrl || '',
+      });
+    }
+  }, []);
+
   useEffect(() => {
+    syncProfileFromBackend();
     const handleProfileUpdate = () => {
       setTeacherProfile(loadProfile());
     };
     window.addEventListener('teacherProfileUpdated', handleProfileUpdate);
     return () => window.removeEventListener('teacherProfileUpdated', handleProfileUpdate);
-  }, []);
+  }, [syncProfileFromBackend]);
+
+  useRealtimeRefresh(['users', 'profile'], syncProfileFromBackend);
 
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('roleId');
+    realtimeService.disconnect();
     navigate('/login');
   };
 

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Users, GraduationCap, BookOpen, HelpCircle, ArrowUpRight, AlertTriangle, Loader2
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { adminApiService } from '../../services/adminApiService';
 import { userService } from '../../services/userService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 export const DashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
@@ -15,32 +16,33 @@ export const DashboardPage: React.FC = () => {
   const [teacherCount, setTeacherCount] = useState(0);
   const [questionCount, setQuestionCount] = useState(0);
 
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
-      setLoading(true);
-      const [ovRes, sdRes, gapRes, stRes, tcRes, qRes] = await Promise.all([
-        adminApiService.getOverview(),
-        adminApiService.getScoreDistribution(),
-        adminApiService.getKnowledgeGaps({ limit: 5 }),
-        userService.getUsersByRole(3),
-        userService.getUsersByRole(2),
-        adminApiService.getQuestions({ page: 1, limit: 1 }),
-      ]);
-      if (!mounted) return;
-      if (ovRes.success) setOverview(ovRes.data);
-      if (sdRes.success) setScoreDist(sdRes.data);
-      if (gapRes.success && gapRes.data?.items) setGaps(gapRes.data.items);
-      if (stRes.success && Array.isArray(stRes.data)) setStudentCount(stRes.data.length);
-      if (tcRes.success && Array.isArray(tcRes.data)) setTeacherCount(tcRes.data.length);
-      if (qRes.success && qRes.pagination) setQuestionCount(qRes.pagination.total ?? 0);
-      setLoading(false);
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    const [ovRes, sdRes, gapRes, stRes, tcRes, qRes] = await Promise.all([
+      adminApiService.getOverview(),
+      adminApiService.getScoreDistribution(),
+      adminApiService.getKnowledgeGaps({ limit: 5 }),
+      userService.getUsersByRole(3),
+      userService.getUsersByRole(2),
+      adminApiService.getQuestions({ page: 1, limit: 1 }),
+    ]);
+    if (ovRes.success) setOverview(ovRes.data);
+    if (sdRes.success) setScoreDist(sdRes.data);
+    if (gapRes.success && gapRes.data?.items) setGaps(gapRes.data.items);
+    if (stRes.success && Array.isArray(stRes.data)) setStudentCount(stRes.data.length);
+    if (tcRes.success && Array.isArray(tcRes.data)) setTeacherCount(tcRes.data.length);
+    if (qRes.success && qRes.pagination) setQuestionCount(qRes.pagination.total ?? 0);
+    if (!silent) setLoading(false);
   }, []);
+
+  useEffect(() => {
+    load(false);
+  }, [load]);
+
+  useRealtimeRefresh(
+    ['classes', 'users', 'questions', 'tests', 'lessons', 'analytics', 'roadmap', 'family'],
+    () => load(true),
+  );
 
   const summary = overview?.summary || {};
   const unitProgress: any[] = overview?.unitProgress || [];

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/services/auth_service.dart';
+import '../../../../core/services/realtime_service.dart';
 import '../../../../core/services/user_service.dart';
 import 'student_home_screen.dart';
 import 'student_sgk_screen.dart';
@@ -28,12 +29,24 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
 
   int _currentIndex = 0;
   int _selectedVolume = 1; // 1 = Tập 1, 2 = Tập 2
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
     super.initState();
     // Đồng bộ tên và avatar mới nhất từ server ngay khi mở trang chính
     UserService.getMyProfile();
+    RealtimeService.ensureConnected();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['users', 'profile', 'classes'],
+      () => UserService.getMyProfile(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _unsubRealtime?.call();
+    super.dispose();
   }
 
   void _handleVolumeChanged(int vol) {

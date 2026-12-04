@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Eye, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { teacherApiService } from '../../services/teacherApiService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 interface StudentTrackerRow {
   studentId: number;
@@ -25,74 +26,76 @@ export const AdaptiveRoadmapTrackerPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
       setLoading(true);
       setError(null);
-      const [clsRes, rmRes] = await Promise.all([
-        teacherApiService.getMyClasses(),
-        teacherApiService.getStaffRoadmaps({ limit: 200 }),
-      ]);
-      if (!mounted) return;
-      if (!clsRes.success) {
+    }
+    const [clsRes, rmRes] = await Promise.all([
+      teacherApiService.getMyClasses(),
+      teacherApiService.getStaffRoadmaps({ limit: 200 }),
+    ]);
+    if (!clsRes.success) {
+      if (!silent) {
         setError(clsRes.message || 'Không tải được dữ liệu lộ trình.');
         setLoading(false);
-        return;
       }
-      const clsList: any[] = Array.isArray(clsRes.data) ? clsRes.data : [];
-      setClasses(clsList);
+      return;
+    }
+    const clsList: any[] = Array.isArray(clsRes.data) ? clsRes.data : [];
+    setClasses(clsList);
 
-      const studentReplies = await Promise.all(
-        clsList.map((c: any) => teacherApiService.getClassStudents(c.id)),
-      );
-      if (!mounted) return;
+    const studentReplies = await Promise.all(
+      clsList.map((c: any) => teacherApiService.getClassStudents(c.id)),
+    );
 
-      const roadmapItems: any[] = Array.isArray(rmRes.data) ? rmRes.data : [];
-      const roadmapsByStudent = new Map<number, any[]>();
-      for (const r of roadmapItems) {
-        const sid = Number(r.studentId);
-        if (!roadmapsByStudent.has(sid)) roadmapsByStudent.set(sid, []);
-        roadmapsByStudent.get(sid)!.push(r);
+    const roadmapItems: any[] = Array.isArray(rmRes.data) ? rmRes.data : [];
+    const roadmapsByStudent = new Map<number, any[]>();
+    for (const r of roadmapItems) {
+      const sid = Number(r.studentId);
+      if (!roadmapsByStudent.has(sid)) roadmapsByStudent.set(sid, []);
+      roadmapsByStudent.get(sid)!.push(r);
+    }
+
+    const built: StudentTrackerRow[] = [];
+    clsList.forEach((c: any, idx: number) => {
+      const stList = Array.isArray(studentReplies[idx]?.data?.students)
+        ? studentReplies[idx].data.students
+        : Array.isArray(studentReplies[idx]?.data)
+          ? studentReplies[idx].data
+          : [];
+      for (const s of stList) {
+        const items = roadmapsByStudent.get(Number(s.id)) || [];
+        const inProg = items.filter((i) => i.status !== 'COMPLETED').length;
+        const avgM =
+          items.length > 0
+            ? (items.reduce((acc, i) => acc + Number(i.masteryScore ?? 0), 0) / items.length) * 100
+            : 0;
+        const topP = items.length > 0 ? Math.min(...items.map((i) => Number(i.priorityLevel ?? 3))) : 3;
+        built.push({
+          studentId: s.id,
+          studentName: s.fullName || 'Học sinh',
+          studentEmail: s.email || '',
+          classId: c.id,
+          className: c.name,
+          roadmapCount: items.length,
+          inProgressCount: inProg,
+          avgMasteryPercent: Math.round(avgM),
+          highestPriority: topP,
+        });
       }
+    });
 
-      const built: StudentTrackerRow[] = [];
-      clsList.forEach((c: any, idx: number) => {
-        const stList = Array.isArray(studentReplies[idx]?.data?.students)
-          ? studentReplies[idx].data.students
-          : Array.isArray(studentReplies[idx]?.data)
-            ? studentReplies[idx].data
-            : [];
-        for (const s of stList) {
-          const items = roadmapsByStudent.get(Number(s.id)) || [];
-          const inProg = items.filter((i) => i.status !== 'COMPLETED').length;
-          const avgM =
-            items.length > 0
-              ? (items.reduce((acc, i) => acc + Number(i.masteryScore ?? 0), 0) / items.length) * 100
-              : 0;
-          const topP = items.length > 0 ? Math.min(...items.map((i) => Number(i.priorityLevel ?? 3))) : 3;
-          built.push({
-            studentId: s.id,
-            studentName: s.fullName || 'Học sinh',
-            studentEmail: s.email || '',
-            classId: c.id,
-            className: c.name,
-            roadmapCount: items.length,
-            inProgressCount: inProg,
-            avgMasteryPercent: Math.round(avgM),
-            highestPriority: topP,
-          });
-        }
-      });
-
-      setRows(built);
-      setLoading(false);
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
+    setRows(built);
+    setError(null);
+    if (!silent) setLoading(false);
   }, []);
+
+  useEffect(() => {
+    load(false);
+  }, [load]);
+
+  useRealtimeRefresh(['classes', 'users', 'roadmap', 'tests', 'analytics'], () => load(true));
 
   const filtered = rows.filter((r) => {
     const q = searchQuery.toLowerCase();

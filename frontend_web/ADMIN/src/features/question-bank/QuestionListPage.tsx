@@ -4,6 +4,7 @@ import {
   Plus, Search, Edit3, Trash2, Eye, X, CheckCircle2, AlertTriangle, Loader2
 } from 'lucide-react';
 import { adminApiService } from '../../services/adminApiService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 interface QuestionOptionForm {
   optionText: string;
@@ -62,8 +63,8 @@ export const QuestionListPage: React.FC = () => {
     });
   }, []);
 
-  const loadQuestions = async () => {
-    setLoading(true);
+  const loadQuestions = async (silent = false) => {
+    if (!silent) setLoading(true);
     const res = await adminApiService.getQuestions({
       page,
       limit: 20,
@@ -77,12 +78,14 @@ export const QuestionListPage: React.FC = () => {
       setTotalPages(res.pagination?.totalPages ?? 1);
       setTotalCount(res.pagination?.total ?? 0);
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadQuestions();
+    loadQuestions(false);
   }, [page, unitFilter, skillFilter, difficultyFilter, keyword]);
+
+  useRealtimeRefresh(['questions'], () => loadQuestions(true));
 
   const openCreateModal = () => {
     setEditingId(null);

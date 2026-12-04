@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/realtime_service.dart';
 import '../../services/lesson_service.dart';
 import '../exam/unit_test_screen.dart';
 import '../sgk_book_reader_screen.dart';
@@ -32,26 +33,41 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
 
   bool _isLoading = true;
   List _lessons = [];
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
     super.initState();
     _loadLessons();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['lessons', 'tests', 'analytics'],
+      _loadLessons,
+    );
+  }
+
+  @override
+  void dispose() {
+    _unsubRealtime?.call();
+    super.dispose();
   }
 
   Future<void> _loadLessons() async {
     final res = await LessonService.getLessonsByUnit(widget.unitId);
     if (!mounted) return;
-    final List parsed = [];
     if (res['success'] == true && res['data'] is List) {
-    for (final item in res['data'] as List) {
-    if (item is Map<String, dynamic>) parsed.add(item);
+      final List parsed = [];
+      for (final item in res['data'] as List) {
+        if (item is Map<String, dynamic>) parsed.add(item);
+      }
+      setState(() {
+        _lessons = parsed;
+        _isLoading = false;
+      });
+    } else if (_isLoading) {
+      setState(() {
+        _isLoading = false;
+      });
     }
-    }
-    setState(() {
-    _lessons = parsed;
-    _isLoading = false;
-    });
   }
 
   Future<void> _openVocabulary() async {
@@ -148,6 +164,18 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
   String _resolvedMilestoneCode() {
     if (widget.milestoneCode != null && widget.milestoneCode!.isNotEmpty) {
       return widget.milestoneCode!;
+    }
+    if (widget.unitId == 4 || widget.unitNumber == 13 || widget.unitNumber == 101) {
+      return 'MILESTONE_1_3';
+    }
+    if (widget.unitId == 8 || widget.unitNumber == 14 || widget.unitNumber == 102) {
+      return 'MILESTONE_4_6';
+    }
+    if (widget.unitId == 12 || widget.unitNumber == 15 || widget.unitNumber == 103) {
+      return 'MILESTONE_7_9';
+    }
+    if (widget.unitId == 16 || widget.unitNumber == 16 || widget.unitNumber == 104) {
+      return 'MILESTONE_10_12';
     }
     if (widget.unitNumber >= 1 && widget.unitNumber <= 3) return 'MILESTONE_1_3';
     if (widget.unitNumber >= 4 && widget.unitNumber <= 6) return 'MILESTONE_4_6';

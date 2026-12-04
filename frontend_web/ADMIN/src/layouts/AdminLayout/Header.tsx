@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Menu, LogOut } from 'lucide-react';
+import { userService } from '../../services/userService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 interface HeaderProps {
   onToggleMobile: () => void;
@@ -7,16 +9,30 @@ interface HeaderProps {
 
 const TEACHER_PORTAL_URL = import.meta.env.VITE_TEACHER_URL || 'http://localhost:3001';
 
+const readStoredAdminUser = () => {
+  try {
+    const str = localStorage.getItem('user');
+    return str ? JSON.parse(str) : null;
+  } catch {
+    return null;
+  }
+};
+
 export const Header: React.FC<HeaderProps> = ({ onToggleMobile }) => {
-  // Lấy thông tin Admin đã đăng nhập từ localStorage
-  const authUser = (() => {
-    try {
-      const str = localStorage.getItem('user');
-      return str ? JSON.parse(str) : null;
-    } catch {
-      return null;
+  const [authUser, setAuthUser] = useState<any>(readStoredAdminUser);
+
+  const syncProfile = useCallback(async () => {
+    const res = await userService.getMyProfile();
+    if (res.success && res.data) {
+      setAuthUser(res.data);
     }
-  })();
+  }, []);
+
+  useEffect(() => {
+    syncProfile();
+  }, [syncProfile]);
+
+  useRealtimeRefresh(['users', 'profile'], syncProfile);
 
   const adminName = authUser?.fullName || 'Quản trị viên';
   const adminEmail = authUser?.email || 'admin@erm6.edu.vn';

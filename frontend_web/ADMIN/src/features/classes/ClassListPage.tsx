@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { adminApiService } from '../../services/adminApiService';
 import { userService, BackendUser } from '../../services/userService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 export const ClassListPage: React.FC = () => {
   const [classrooms, setClassrooms] = useState<any[]>([]);
@@ -39,8 +40,8 @@ export const ClassListPage: React.FC = () => {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const loadAll = async () => {
-    setLoading(true);
+  const loadAll = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     const [clsRes, tchRes, stRes] = await Promise.all([
       adminApiService.getAllClasses(),
@@ -56,7 +57,11 @@ export const ClassListPage: React.FC = () => {
             ? clsRes.data.classes
             : [];
       setClassrooms(list);
-    } else {
+      setSelectedClass((prev: any) => {
+        if (!prev) return null;
+        return list.find((c: any) => Number(c.id) === Number(prev.id)) || prev;
+      });
+    } else if (!silent) {
       setError(clsRes.message || 'Không tải được danh sách lớp học.');
     }
     if (tchRes.success && Array.isArray(tchRes.data)) {
@@ -65,12 +70,27 @@ export const ClassListPage: React.FC = () => {
     if (stRes.success && Array.isArray(stRes.data)) {
       setAllStudents(stRes.data);
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    loadAll();
+    loadAll(false);
   }, []);
+
+  useRealtimeRefresh(['classes', 'users', 'analytics'], async () => {
+    await loadAll(true);
+    if (selectedClass?.id) {
+      const res = await adminApiService.getClassStudents(selectedClass.id);
+      const list = Array.isArray(res.data)
+        ? res.data
+        : Array.isArray(res.data?.items)
+          ? res.data.items
+          : Array.isArray(res.data?.students)
+            ? res.data.students
+            : [];
+      setSelectedClassStudents(list);
+    }
+  });
 
   const schoolYears = Array.from(new Set(classrooms.map((c) => c.schoolYear).filter(Boolean)));
   const filteredClassrooms = classrooms.filter(

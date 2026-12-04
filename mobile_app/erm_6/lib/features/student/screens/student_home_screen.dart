@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/realtime_service.dart';
 import '../services/analytics_service.dart';
 import '../services/lesson_service.dart';
 import 'exam/exam_history_screen.dart';
@@ -44,6 +45,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
   Map<int, double> _unitProgressMap = {};
   Map<int, int> _unitIdByNumber = {};
+  VoidCallback? _unsubRealtime;
 
   @override
   void initState() {
@@ -57,6 +59,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       }
     });
     _loadCurrentUnit();
+    _unsubRealtime = RealtimeService.subscribe(
+      ['lessons', 'tests', 'analytics', 'classes', 'users'],
+      _loadCurrentUnit,
+    );
   }
 
   Future<void> _loadCurrentUnit() async {
@@ -129,6 +135,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
   @override
   void dispose() {
+    _unsubRealtime?.call();
     _bookPageController.dispose();
     super.dispose();
   }

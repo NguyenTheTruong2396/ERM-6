@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Search, Tag, Download, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { teacherApiService } from '../../services/teacherApiService';
+import { useRealtimeRefresh } from '../../services/realtimeService';
 
 export const KnowledgeGapsPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -13,34 +14,35 @@ export const KnowledgeGapsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let mounted = true;
-    const load = async () => {
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
       setLoading(true);
       setError(null);
-      const [clsRes, gapRes] = await Promise.all([
-        teacherApiService.getMyClasses(),
-        teacherApiService.getKnowledgeGaps({
-          classId: classFilter !== 'ALL' ? Number(classFilter) : undefined,
-          unitId: unitFilter !== 'ALL' ? Number(unitFilter) : undefined,
-          category: categoryFilter !== 'ALL' ? categoryFilter : undefined,
-          search: searchQuery.trim() || undefined,
-        }),
-      ]);
-      if (!mounted) return;
-      if (clsRes.success && Array.isArray(clsRes.data)) setClasses(clsRes.data);
-      if (gapRes.success && gapRes.data?.items) {
-        setGaps(gapRes.data.items);
-      } else if (!gapRes.success) {
-        setError(gapRes.message || 'Không tải được dữ liệu lỗ hổng kiến thức.');
-      }
-      setLoading(false);
-    };
-    load();
-    return () => {
-      mounted = false;
-    };
+    }
+    const [clsRes, gapRes] = await Promise.all([
+      teacherApiService.getMyClasses(),
+      teacherApiService.getKnowledgeGaps({
+        classId: classFilter !== 'ALL' ? Number(classFilter) : undefined,
+        unitId: unitFilter !== 'ALL' ? Number(unitFilter) : undefined,
+        category: categoryFilter !== 'ALL' ? categoryFilter : undefined,
+        search: searchQuery.trim() || undefined,
+      }),
+    ]);
+    if (clsRes.success && Array.isArray(clsRes.data)) setClasses(clsRes.data);
+    if (gapRes.success && gapRes.data?.items) {
+      setGaps(gapRes.data.items);
+      setError(null);
+    } else if (!gapRes.success && !silent) {
+      setError(gapRes.message || 'Không tải được dữ liệu lỗ hổng kiến thức.');
+    }
+    if (!silent) setLoading(false);
   }, [classFilter, unitFilter, categoryFilter, searchQuery]);
+
+  useEffect(() => {
+    load(false);
+  }, [load]);
+
+  useRealtimeRefresh(['classes', 'users', 'tests', 'lessons', 'analytics'], () => load(true));
 
   const categories = Array.from(new Set(gaps.map((g) => g.category).filter(Boolean)));
   const unitOptions = Array.from(
