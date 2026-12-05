@@ -6,14 +6,14 @@ import {
   TestPaperResponseDto,
 } from './test.dto';
 
-const MAX_QUESTIONS_PER_TEST = 50;
+const MAX_QUESTIONS_PER_TEST = 20;
 const CHUNK_SIZE = 3; // Cứ 3 Unit tạo 1 bài kiểm tra định kỳ
 
 interface DynamicMilestone {
   code: MilestoneCode;
   title: string;
   units: IUnitProgressRow[];
-  durationMinutes: number;
+  durationMinutes: number; 
 }
 
 /** Tự động chia danh sách Unit thật trong DB thành từng cụm 3 Unit + 1 bài tổng hợp cuối khóa */
