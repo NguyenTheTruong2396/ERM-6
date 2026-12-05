@@ -38,23 +38,13 @@ export const LandingPage: React.FC = () => {
                         </span>
                     </div>
 
-                    {/* Nút bấm ĐĂNG NHẬP / ĐĂNG KÝ bên phải */}
+                    {/* Nút bấm ĐĂNG NHẬP bên phải */}
                     <div className="flex items-center gap-3">
                         <button
                             onClick={() => navigate('/login')}
-                            className={`px-5 py-2.5 font-bold text-xs rounded-xl border-2 transition-all active:scale-95 uppercase tracking-wider ${isDark
-                                    ? 'bg-[#0b1736]/90 border-cyan-400/40 text-cyan-300 hover:text-white'
-                                    : 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200'
-                                }`}
-                        >
-                            Đăng nhập
-                        </button>
-
-                        <button
-                            onClick={() => navigate('/register')}
                             className="px-6 py-2.5 bg-sky-500 hover:bg-sky-400 text-white font-black text-xs rounded-xl border-b-4 border-sky-700 transition-all active:translate-y-0.5 shadow-lg shadow-sky-500/20 uppercase tracking-wider"
                         >
-                            Đăng ký
+                            Đăng nhập
                         </button>
                     </div>
 
@@ -74,7 +64,7 @@ export const LandingPage: React.FC = () => {
                         className="absolute -top-4 left-4 sm:left-10 bg-amber-400 text-slate-950 p-3 rounded-2xl shadow-xl flex items-center gap-2 font-black text-xs border-2 border-amber-300 z-20"
                     >
                         <Trophy className="w-5 h-5 text-slate-950" />
-                        <span>Chuỗi Streak Giảng Dạy</span>
+                        <span>Hỗ trợ giảng dạy</span>
                     </motion.div>
 
                     {/* Item floating bay 2 */}
@@ -125,21 +115,11 @@ export const LandingPage: React.FC = () => {
 
                     <div className="w-full max-w-sm space-y-3 pt-2">
                         <button
-                            onClick={() => navigate('/register')}
+                            onClick={() => navigate('/login')}
                             className="w-full py-4 px-6 bg-sky-500 hover:bg-sky-400 text-white font-black text-sm rounded-2xl border-b-4 border-sky-700 transition-all active:translate-y-1 shadow-xl shadow-sky-500/30 uppercase tracking-wider flex items-center justify-center gap-2"
                         >
-                            <span>Đăng ký ngay</span>
+                            <span>Đăng nhập cổng giáo viên</span>
                             <ChevronRight className="w-5 h-5 stroke-[3]" />
-                        </button>
-
-                        <button
-                            onClick={() => navigate('/login')}
-                            className={`w-full py-3.5 px-6 font-black text-xs rounded-2xl border-2 border-b-4 transition-all active:translate-y-1 uppercase tracking-wider ${isDark
-                                ? 'bg-[#0b1736]/90 border-cyan-400/30 text-cyan-300 hover:text-white'
-                                : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
-                                }`}
-                        >
-                            Tôi đã có tài khoản Giáo viên
                         </button>
                     </div>
 
@@ -251,10 +231,10 @@ export const LandingPage: React.FC = () => {
                         </p>
                         <div className="pt-2">
                             <button
-                                onClick={() => navigate('/register')}
+                                onClick={() => navigate('/login')}
                                 className="py-3.5 px-8 bg-sky-500 hover:bg-sky-400 text-white font-black text-sm rounded-xl border-b-4 border-sky-700 transition-all active:translate-y-0.5 shadow-lg shadow-sky-500/20 uppercase tracking-wider"
                             >
-                                Bắt đầu trải nghiệm
+                                Đăng nhập ngay
                             </button>
                         </div>
                     </div>
