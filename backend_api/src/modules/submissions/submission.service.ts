@@ -1,7 +1,7 @@
 import { SubmissionModel } from './submission.model';
 import { AiService } from '../ai/ai.service';
 import {WeakKnowledgeInput} from '../ai/ai.dto';
-import * as SpeechAiModule from '../speech-ai/speech_ai.service';
+import {SpeechAIService} from '../speech-ai/speech_ai.service';
 import {
   GradedQuestionDetailDto,
   RoadmapRecommendationItemDto,
@@ -71,16 +71,12 @@ export const SubmissionService = {
         const audioUrl = userAns?.audioUrl || null;
 
         if (spokenText || audioUrl) {
-          const speechService: any =
-            (SpeechAiModule as any).SpeechAiService ||
-            (SpeechAiModule as any).default ||
-            SpeechAiModule;
 
-          if (typeof speechService?.evaluatePronunciation !== 'function') {
+          if (typeof SpeechAIService?.evaluateVocabPronunciation !== 'function') {
             throw new Error('SPEECH_AI_SERVICE_UNAVAILABLE');
           }
 
-          const evalRes = await speechService.evaluatePronunciation({
+          const evalRes = await SpeechAIService.evaluatePronunciation({
             targetText: q.content,
             spokenText,
             audioUrl,

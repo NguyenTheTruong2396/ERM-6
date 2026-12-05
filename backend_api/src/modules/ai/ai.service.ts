@@ -10,6 +10,32 @@ import {
   WeakKnowledgeInput,
 } from './ai.dto';
 
+function safeParseRoadmapJson(rawText: string): Record<string, unknown> {
+  try {
+    // Lọc bỏ thẻ <think> nếu còn sót và trích xuất khối {...}
+    const cleaned = rawText
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .replace(/```json|```/gi, '')
+      .trim();
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start === -1 || end === -1) return {};
+
+    // Xóa dấu phẩy thừa trước dấu } hoặc ] (trailing comma)
+    const jsonStr = cleaned
+      .slice(start, end + 1)
+      .replace(/,\s*([}\]])/g, '$1');
+
+    return JSON.parse(jsonStr);
+  } catch (err) {
+    console.error(
+      '[AiService] JSON parse fallback triggered:',
+      err instanceof Error ? err.message : err,
+    );
+    return {}; // Trả về object rỗng để vẫn lưu điểm thi bình thường thay vì lỗi 500
+  }
+}
+
 export class AiService {
   private static readonly OLLAMA_URL = `${process.env.OLLAMA_BASE_URL || 'http://localhost:11434'}/api/chat`;
   private static readonly MODEL_NAME = process.env.OLLAMA_MODEL || 'qwen3:4b';
@@ -254,11 +280,12 @@ Trả về JSON object có key là chuỗi kcId và value là mảng các bướ
       model: modelName,
       prompt,
       think: false,
+      keep_alive: '60m',
       format: 'json',
       stream: false,
       options: { 
-        num_predict: 512,
-        temperature: 0 
+        num_predict: 4096,
+        temperature: 0.2 
       },
     }),
   });
