@@ -549,6 +549,7 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
     dynamic itemId,
     bool isTfExercise, {
     String actType = '',
+    String itemText = '',
   }) {
     if (ansRecord == null) return '';
     final raw = (ansRecord['correctAnswer'] ?? '').toString().trim();
@@ -639,7 +640,10 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
       for (final line in lines) {
         if (!line.contains('|')) continue;
         final cells = line.split('|').map((c) => c.trim()).where((c) => c.isNotEmpty && !c.startsWith('---')).toList();
-        if (cells.length == 2 && itemPattern.hasMatch(cells[0]) && !itemPattern.hasMatch(cells[1])) {
+        if (cells.length == 2 &&
+            itemPattern.hasMatch(cells[0]) &&
+            !itemPattern.hasMatch(cells[1]) &&
+            !RegExp(r'^\d+\s*[.):\-–—]').hasMatch(cells[1])) {
           // Dạng bảng 2 cột: | 1. Sunrise (...) | C. a boarding school (...) |
           return cells[1];
         }
@@ -656,15 +660,35 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
       }
     }
 
-    // 3. Dạng liệt kê theo dòng: 1. ... hoặc 1) ... hoặc a. ...
+    // 3. Dạng liệt kê theo dòng: 1. ... hoặc 1) ... hoặc hội thoại nhiều dòng (1.\nA:\n...\nB:\n...)
+    final nextItemStartPat = RegExp(r'^\d+\s*[.)](?:\s|$)');
+    final speakerLabelPat = RegExp(r'^[A-Za-z][A-Za-z0-9\s]{0,12}:$');
+
+    String collectMultiLineBlock(int startIdx, String initialPart) {
+      final collected = <String>[];
+      if (initialPart.isNotEmpty) collected.add(initialPart);
+
+      for (int j = startIdx + 1; j < lines.length; j++) {
+        final ln = lines[j];
+        if (ln.startsWith('|') || nextItemStartPat.hasMatch(ln)) break;
+        if (collected.isNotEmpty && speakerLabelPat.hasMatch(collected.last) && !speakerLabelPat.hasMatch(ln)) {
+          collected[collected.length - 1] = '${collected.last} $ln';
+        } else {
+          collected.add(ln);
+        }
+      }
+      return collected.join('\n').trim();
+    }
+
     for (int i = 0; i < lines.length; i++) {
       final line = lines[i];
       if (line.startsWith('|')) continue;
       final m = itemPattern.firstMatch(line);
       if (m != null) {
         var val = m.group(1)?.trim() ?? '';
-        if (val.isEmpty && i + 1 < lines.length) {
-          val = lines[i + 1].trim();
+        final hasNextSpeaker = i + 1 < lines.length && speakerLabelPat.hasMatch(lines[i + 1].trim());
+        if (val.isEmpty || speakerLabelPat.hasMatch(val) || hasNextSpeaker) {
+          val = collectMultiLineBlock(i, val);
         }
         if (val.isNotEmpty) {
           if (isTick) {
@@ -675,17 +699,56 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
           return _cleanQuestionAnswerTail(val);
         }
       }
-      if (line == '$idStr.' && i + 1 < lines.length) {
-        final nextVal = lines[i + 1].trim();
-        if (nextVal.isNotEmpty) {
-          if (isTfExercise) return _normalizeTfLabel(nextVal);
-          return _cleanQuestionAnswerTail(nextVal);
+      if ((line == '$idStr.' || line == '$idStr)') && i + 1 < lines.length) {
+        final blockVal = collectMultiLineBlock(i, '');
+        if (blockVal.isNotEmpty) {
+          if (isTfExercise) return _normalizeTfLabel(blockVal);
+          return _cleanQuestionAnswerTail(blockVal);
         }
       }
     }
 
-    // Nếu row chỉ chứa 1 câu trả lời duy nhất (không liệt kê nhiều số)
-    if (!RegExp(r'(?:^|\n|\|)\s*2[.)\s]').hasMatch(raw)) {
+    // 4. Dạng bảng 1 hàng liệt kê đáp án theo thứ tự không đánh số: | living room | bedroom | bathroom | kitchen |
+    final numericIdx = int.tryParse(idStr);
+    if (!isTick && numericIdx != null && numericIdx >= 1) {
+      for (final line in lines) {
+        if (!line.contains('|')) continue;
+        final cells = line
+            .split('|')
+            .map((c) => c.trim())
+            .where((c) => c.isNotEmpty && !c.startsWith('---'))
+            .toList();
+        if (cells.length >= 2 &&
+            !cells.any((c) => RegExp(r'^\d+\s*[.)]').hasMatch(c)) &&
+            numericIdx <= cells.length) {
+          final val = cells[numericIdx - 1];
+          return isTfExercise ? _normalizeTfLabel(val) : _cleanQuestionAnswerTail(val);
+        }
+      }
+    }
+
+    // 5. Dạng gán nhãn theo chữ cái (ví dụ câu hỏi "b. ____" khớp dòng "b. living room:")
+    final letterPrefix = RegExp(r'^([a-z])\s*[.)]', caseSensitive: false).firstMatch(itemText.trim());
+    if (letterPrefix != null) {
+      final lKey = letterPrefix.group(1)!;
+      final letterPat = RegExp('^${RegExp.escape(lKey)}\\s*[.):\\-–—]\\s*(.+)\$', caseSensitive: false);
+      for (final line in lines) {
+        if (line.startsWith('|')) continue;
+        final m = letterPat.firstMatch(line);
+        if (m != null) {
+          final val = m.group(1)!.replaceAll(RegExp(r':+$'), '').trim();
+          if (val.isNotEmpty) {
+            return isTfExercise ? _normalizeTfLabel(val) : _cleanQuestionAnswerTail(val);
+          }
+        }
+      }
+    }
+
+    // Nếu row chỉ chứa 1 câu trả lời duy nhất (không liệt kê nhiều số, nhiều chữ cái, hoặc nhiều ô '|')
+    final hasMultiItems = RegExp(r'(?:^|\n|\|)\s*2[.)\s]').hasMatch(raw) ||
+        RegExp(r'(?:^|\n)\s*[b-z][.):]', caseSensitive: false).hasMatch(raw) ||
+        raw.split('|').where((c) => c.trim().isNotEmpty && !c.trim().startsWith('---')).length >= 2;
+    if (!hasMultiItems) {
       return isTfExercise ? _normalizeTfLabel(raw) : _cleanAnswerText(raw);
     }
 
@@ -1392,6 +1455,118 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
     );
   }
 
+  Widget _buildEmailCardWidget(Map email, String eKey) {
+    final body = email['body']?.toString() ?? '';
+    final toStr = (email['to'] ?? '').toString().trim();
+    final subjectStr = (email['subject'] ?? '').toString().trim();
+    final dateStr = (email['date'] ?? '').toString().trim();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (toStr.isNotEmpty)
+                      Text(
+                        'To: $toStr',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSecondary),
+                      ),
+                    if (dateStr.isNotEmpty)
+                      Text(
+                        'Date: $dateStr',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSecondary),
+                      ),
+                    if (subjectStr.isNotEmpty)
+                      Text(
+                        'Subject: $subjectStr',
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _textPrimary),
+                      ),
+                  ],
+                ),
+              ),
+              if (body.trim().isNotEmpty)
+                GestureDetector(
+                  onTap: () => _toggleSpeak(eKey, body),
+                  child: Icon(
+                    _playingKey == eKey ? Icons.stop_circle_rounded : Icons.volume_up_rounded,
+                    color: _primaryBlue,
+                    size: 22,
+                  ),
+                ),
+            ],
+          ),
+          const Divider(height: 16),
+          Text(
+            body,
+            style: const TextStyle(fontSize: 13.5, color: _textPrimary, height: 1.55),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdvertisementCardWidget(Map ad) {
+    final title = (ad['title'] ?? '').toString().trim();
+    final tagline = (ad['tagline'] ?? '').toString().trim();
+    final where = (ad['where'] ?? '').toString().trim();
+    final contact = (ad['contact'] ?? '').toString().trim();
+    final acts = ad['activities'] is List ? ad['activities'] as List : const [];
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F9FF),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBAE6FD)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title.isNotEmpty)
+            Text(
+              title,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _primaryBlue),
+            ),
+          if (tagline.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(tagline, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _textPrimary)),
+          ],
+          if (where.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text('Địa điểm & Thời gian: $where', style: const TextStyle(fontSize: 12, color: _textSecondary)),
+          ],
+          if (acts.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final a in acts)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text('• $a', style: const TextStyle(fontSize: 12.5, color: _textPrimary)),
+              ),
+          ],
+          if (contact.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(contact, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: _primaryBlue)),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildSectionBlock(Map<String, dynamic> section, int sIdx) {
     final name = section['name']?.toString().trim() ?? '';
     final topic = (section['topic'] ?? section['title'] ?? section['focus'] ?? '').toString().trim();
@@ -1585,51 +1760,12 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
           ),
         ],
 
+        if (section['advertisement'] is Map) ...[
+          _buildAdvertisementCardWidget(section['advertisement'] as Map),
+        ],
+
         if (email != null) ...[
-          Builder(
-            builder: (_) {
-              final body = email['body']?.toString() ?? '';
-              final eKey = 'sec_${sIdx}_email';
-              return Container(
-                margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'To: ${email['to'] ?? ''}\nSubject: ${email['subject'] ?? ''}',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _textSecondary),
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () => _toggleSpeak(eKey, body),
-                          child: Icon(
-                            _playingKey == eKey ? Icons.stop_circle_rounded : Icons.volume_up_rounded,
-                            color: _primaryBlue,
-                            size: 22,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 16),
-                    Text(
-                      body,
-                      style: const TextStyle(fontSize: 13.5, color: _textPrimary, height: 1.55),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
+          _buildEmailCardWidget(email, 'sec_${sIdx}_email'),
         ],
 
         for (int aIdx = 0; aIdx < activities.length; aIdx++) ...[
@@ -3028,6 +3164,8 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
     final isWordOrdering = type == 'word_ordering' && items.isNotEmpty;
     final isTickTableMatrix = type == 'reading_tick_table' || type == 'tick_table_listening';
     final isCircleItems = type == 'circle_items' && items.isNotEmpty;
+    final activityEmail = act['email'] is Map ? Map<String, dynamic>.from(act['email'] as Map) : null;
+    final activityStudents = act['students'] is List ? act['students'] as List : const [];
     final activityAudio = _extractAudioSource(act);
     final activityImages = _extractImagesFromMap(act);
     final numberedPictures = act['numbered_pictures'] is List ? act['numbered_pictures'] as List : const [];
@@ -3129,6 +3267,39 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
           if (activityAudio.isNotEmpty) ...[
             const SizedBox(height: 12),
             _buildAudioPlayerWidget(activityAudio, '${prefixKey}_mp3'),
+          ],
+
+          if (activityEmail != null) ...[
+            const SizedBox(height: 12),
+            _buildEmailCardWidget(activityEmail, '${prefixKey}_email'),
+          ],
+
+          if (activityStudents.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            for (int stIdx = 0; stIdx < activityStudents.length; stIdx++) ...[
+              Builder(
+                builder: (_) {
+                  final st = activityStudents[stIdx];
+                  final stText = st is Map
+                      ? '${st['id'] ?? stIdx + 1}. ${(st['text'] ?? '').toString().trim()}'
+                      : '${stIdx + 1}. $st';
+                  return Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Text(
+                      stText,
+                      style: const TextStyle(fontSize: 13, color: _textPrimary, height: 1.4),
+                    ),
+                  );
+                },
+              ),
+            ],
           ],
 
           if (activityImages.isNotEmpty) ...[
@@ -3828,7 +3999,13 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                   final isTick = _isTickType(type);
                   final optionsList = _extractItemOptions(rawItem, type);
                   final hasOptions = optionsList.isNotEmpty;
-                  final displayCorrect = _extractItemAnswer(ansRecord, itemId, isTf, actType: type);
+                  final displayCorrect = _extractItemAnswer(
+                    ansRecord,
+                    itemId,
+                    isTf,
+                    actType: type,
+                    itemText: qText,
+                  );
 
                   final userAnswer = (isTf || isTick || hasOptions)
                       ? (_choiceAnswers[itemKey] ?? '')
@@ -4218,7 +4395,10 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                   final picId = rawPic is Map ? (rawPic['id'] ?? rawPic['number'] ?? (pIdx + 1)) : rawPic;
                   final picImage = _extractItemImage(rawPic);
                   final picKey = '${prefixKey}_item_$picId';
-                  final displayCorrect = _extractItemAnswer(ansRecord, picId, false, actType: type);
+                  var displayCorrect = _extractItemAnswer(ansRecord, picId, false, actType: type);
+                  if (displayCorrect.isEmpty) {
+                    displayCorrect = _extractItemAnswer(ansRecord, pIdx + 1, false, actType: type);
+                  }
                   final userAnswer = _getController(picKey).text.trim();
                   final isUserAnswered = userAnswer.isNotEmpty;
                   final isUserCorrect = _hasCompletedPractice &&
@@ -4308,7 +4488,35 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                 final activityAns = _findAnswerFor(number);
                 final rawAns = _cleanAnswerText((activityAns?['correctAnswer'] ?? '').toString());
                 if (rawAns.isEmpty) return const SizedBox.shrink();
-                if (hasAnyInlineBlanks) return const SizedBox.shrink();
+                if (hasAnyInlineBlanks) {
+                  // Chỉ ẩn khung Đáp án tham khảo khi các ô phía trên thực sự đã trích xuất được đáp án
+                  bool hasExtractedAny = false;
+                  for (int iIdx = 0; iIdx < items.length; iIdx++) {
+                    final rawItem = items[iIdx];
+                    final idVal = rawItem is Map ? (rawItem['id'] ?? (iIdx + 1)) : (iIdx + 1);
+                    final txtVal = rawItem is Map
+                        ? (rawItem['statement'] ?? rawItem['text'] ?? rawItem['question'] ?? rawItem['description'] ?? rawItem['cues'] ?? '').toString()
+                        : rawItem.toString();
+                    if (_extractItemAnswer(activityAns, idVal, _isTfType(type), actType: type, itemText: txtVal).isNotEmpty) {
+                      hasExtractedAny = true;
+                      break;
+                    }
+                  }
+                  if (!hasExtractedAny && isPictureBlankActivity) {
+                    for (int pIdx = 0; pIdx < numberedPictures.length; pIdx++) {
+                      final rawPic = numberedPictures[pIdx];
+                      final picId = rawPic is Map ? (rawPic['id'] ?? rawPic['number'] ?? (pIdx + 1)) : rawPic;
+                      if (_extractItemAnswer(activityAns, picId, false, actType: type).isNotEmpty ||
+                          _extractItemAnswer(activityAns, pIdx + 1, false, actType: type).isNotEmpty) {
+                        hasExtractedAny = true;
+                        break;
+                      }
+                    }
+                  }
+                  if (hasExtractedAny || (!isPictureBlankActivity && items.isEmpty)) {
+                    return const SizedBox.shrink();
+                  }
+                }
 
                 return Container(
                   margin: const EdgeInsets.only(top: 12),

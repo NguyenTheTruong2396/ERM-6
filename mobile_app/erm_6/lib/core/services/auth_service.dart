@@ -15,8 +15,7 @@ class AuthService {
       ? _envBaseUrl
       : 'http://127.0.0.1:5000/api/auth';
   static const String _emulatorBaseUrl = 'http://10.0.2.2:5000/api/auth';
-  static const String _googleClientId =
-      '222594727528-71v147hll5mee12g7usqbq1730sfet8e.apps.googleusercontent.com';
+  static String? _cachedGoogleClientId;
 
   static const MethodChannel _browserChannel = MethodChannel('erm6/browser');
 
@@ -101,16 +100,48 @@ class AuthService {
     return res;
   }
 
-  /// 6. Đăng nhập Google thuần Dart
+  static Future<String?> _fetchGoogleClientId() async {
+    if (_cachedGoogleClientId != null && _cachedGoogleClientId!.isNotEmpty) {
+      return _cachedGoogleClientId;
+    }
+    for (final base in _candidateBaseUrls()) {
+      try {
+        final response = await http
+            .get(Uri.parse('$base/google-config'))
+            .timeout(const Duration(seconds: 8));
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          if (decoded is JsonMap && decoded['data'] is JsonMap) {
+            final cid = (decoded['data']['clientId'] ?? '').toString().trim();
+            if (cid.isNotEmpty) {
+              _cachedGoogleClientId = cid;
+              return cid;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  /// 6. Đăng nhập Google thuần Dart (lấy Client ID từ Backend .env)
   static Future<JsonMap> loginWithGoogle() async {
     HttpServer? server;
     try {
+      final clientId = await _fetchGoogleClientId();
+      if (clientId == null || clientId.isEmpty) {
+        return {
+          'success': false,
+          'message': 'Không lấy được GOOGLE_CLIENT_ID từ máy chủ Backend.',
+        };
+      }
+
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8080, shared: true);
       final redirectUri = 'http://localhost:8080/callback';
       final nonce = Random().nextInt(999999999).toString();
 
       final authUri = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
-        'client_id': _googleClientId,
+        'client_id': clientId,
         'redirect_uri': redirectUri,
         'response_type': 'id_token',
         'scope': 'openid email profile',
