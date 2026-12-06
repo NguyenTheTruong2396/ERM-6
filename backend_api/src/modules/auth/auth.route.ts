@@ -21,6 +21,8 @@ router.post('/parent/verify-otp', AuthController.verifyParentOtp);
 // Backward compatibility aliases for /send-otp and /verify-otp
 router.post('/send-otp', AuthController.sendParentOtp);
 router.post('/verify-otp', AuthController.verifyParentOtp);
+// get config google client id
+router.get('/google-config', AuthController.getGoogleConfig);
 // login with google
 router.post('/google', AuthController.googleLogin);
 

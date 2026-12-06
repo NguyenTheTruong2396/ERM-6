@@ -187,6 +187,22 @@ export const AuthController = {
       });
     }
   },
+
+  // GET /api/auth/google-config
+  async getGoogleConfig(_req: Request, res: Response) {
+    const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+    if (!clientId) {
+      return res.status(503).json({
+        success: false,
+        message: 'GOOGLE_CLIENT_ID is not configured on the server.',
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      data: { clientId },
+    });
+  },
+
   // login with google
   async googleLogin(req: Request, res: Response) {
     try {
