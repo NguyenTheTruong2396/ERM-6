@@ -3,6 +3,22 @@ import dbPool from '../../config/database';
 const EXAM_SCHEMA = 'exam_management';
 const SGK_SCHEMA = 'sgk_management';
 
+// Chỉ lấy câu trắc nghiệm/đúng-sai có tối thiểu 2 lựa chọn và có ít nhất 1 đáp án đúng
+const QUIZ_ELIGIBLE_QUESTION_CONDITION = `
+  q.question_type IN ('MULTIPLE_CHOICE', 'TRUE_FALSE')
+  AND (
+    SELECT COUNT(*)
+    FROM ${EXAM_SCHEMA}.question_options o_cnt
+    WHERE o_cnt.question_id = q.id
+  ) >= 2
+  AND EXISTS (
+    SELECT 1
+    FROM ${EXAM_SCHEMA}.question_options o_cor
+    WHERE o_cor.question_id = q.id
+      AND o_cor.is_correct = TRUE
+  )
+`;
+
 export interface IUnitProgressRow {
   unit_id: number;
   unit_number: number;
@@ -14,12 +30,17 @@ export interface IUnitProgressRow {
 
 export interface IRawQuestionRow {
   question_id: number;
+  parent_id: number | null;
+  order_index: number;
   skill: string;
   difficulty: string;
   question_type: string;
   content: string;
   media_url: string | null;
   sample_audio_url: string | null;
+  parent_content: string | null;
+  parent_media_url: string | null;
+  parent_sample_audio_url: string | null;
   explanation: string | null;
   options: {
     id: number;
@@ -55,6 +76,7 @@ export const TestModel = {
          SELECT COUNT(q.id)::int AS question_count
          FROM ${EXAM_SCHEMA}.question_bank q
          WHERE q.unit_id = u.id
+           AND ${QUIZ_ELIGIBLE_QUESTION_CONDITION}
        ) q_stats ON TRUE
        WHERE u.unit_number BETWEEN 1 AND 12
          AND u.title NOT ILIKE 'Review%'
@@ -74,16 +96,23 @@ export const TestModel = {
       `WITH picked AS (
          SELECT
            q.id AS question_id,
+           q.parent_id,
+           q.order_index,
            q.skill,
            q.difficulty,
            q.question_type,
            q.content,
            q.media_url,
            q.sample_audio_url,
+           parent.content AS parent_content,
+           parent.media_url AS parent_media_url,
+           parent.sample_audio_url AS parent_sample_audio_url,
            q.explanation
          FROM ${EXAM_SCHEMA}.question_bank q
          JOIN ${SGK_SCHEMA}.unit u ON u.id = q.unit_id
+         LEFT JOIN ${EXAM_SCHEMA}.question_bank parent ON parent.id = q.parent_id
          WHERE u.unit_number = ANY($1::int[])
+           AND ${QUIZ_ELIGIBLE_QUESTION_CONDITION}
          ORDER BY RANDOM()
          LIMIT $2
        )
@@ -105,12 +134,28 @@ export const TestModel = {
        FROM picked p
        LEFT JOIN ${EXAM_SCHEMA}.question_options o ON o.question_id = p.question_id
        GROUP BY
-         p.question_id, p.skill, p.difficulty, p.question_type,
-         p.content, p.media_url, p.sample_audio_url, p.explanation`,
+         p.question_id, p.parent_id, p.order_index, p.skill, p.difficulty, p.question_type,
+         p.content, p.media_url, p.sample_audio_url,
+         p.parent_content, p.parent_media_url, p.parent_sample_audio_url, p.explanation`,
       [unitNumbers, limit],
     );
 
-    return rows.sort(() => Math.random() - 0.5);
+    // Shuffle standalone items & parent groups, while keeping child questions of the same parent_id together in order_index
+    const buckets = new Map<string, IRawQuestionRow[]>();
+    for (const row of rows) {
+      const key = row.parent_id !== null ? `group_${row.parent_id}` : `single_${row.question_id}`;
+      const list = buckets.get(key) || [];
+      list.push(row);
+      buckets.set(key, list);
+    }
+
+    const shuffledBuckets = Array.from(buckets.values()).sort(() => Math.random() - 0.5);
+    const ordered: IRawQuestionRow[] = [];
+    for (const group of shuffledBuckets) {
+      group.sort((a, b) => a.order_index - b.order_index || a.question_id - b.question_id);
+      ordered.push(...group);
+    }
+    return ordered;
   },
 
   /** Lưu đầu đề vào exam và câu hỏi vào exam_questions trong 1 Transaction */
@@ -178,12 +223,17 @@ export const TestModel = {
          eq.order_number,
          eq.point::float AS point,
          q.id AS question_id,
+         q.parent_id,
+         q.order_index,
          q.skill,
          q.difficulty,
          q.question_type,
          q.content,
          q.media_url,
          q.sample_audio_url,
+         parent.content AS parent_content,
+         parent.media_url AS parent_media_url,
+         parent.sample_audio_url AS parent_sample_audio_url,
          q.explanation,
          COALESCE(
            json_agg(
@@ -200,11 +250,13 @@ export const TestModel = {
          ) AS options
        FROM ${EXAM_SCHEMA}.exam_questions eq
        JOIN ${EXAM_SCHEMA}.question_bank q ON q.id = eq.question_id
+       LEFT JOIN ${EXAM_SCHEMA}.question_bank parent ON parent.id = q.parent_id
        LEFT JOIN ${EXAM_SCHEMA}.question_options o ON o.question_id = q.id
        WHERE eq.exam_id = $1
        GROUP BY
-         eq.order_number, eq.point, q.id, q.skill, q.difficulty,
-         q.question_type, q.content, q.media_url, q.sample_audio_url, q.explanation
+         eq.order_number, eq.point, q.id, q.parent_id, q.order_index, q.skill, q.difficulty,
+         q.question_type, q.content, q.media_url, q.sample_audio_url,
+         parent.content, parent.media_url, parent.sample_audio_url, q.explanation
        ORDER BY eq.order_number ASC`,
       [examId],
     );
