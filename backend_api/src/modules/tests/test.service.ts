@@ -135,6 +135,8 @@ export const TestService = {
       isActive: true,
       questions: rawQuestions.map((q, idx) => ({
         questionId: q.question_id,
+        parentId: q.parent_id ?? null,
+        orderIndex: Number(q.order_index ?? 0),
         orderNumber: idx + 1,
         point: pointPerQuestion,
         skill: q.skill,
@@ -143,6 +145,9 @@ export const TestService = {
         content: q.content,
         mediaUrl: q.media_url,
         sampleAudioUrl: q.sample_audio_url,
+        parentContent: q.parent_content ?? null,
+        parentMediaUrl: q.parent_media_url ?? null,
+        parentSampleAudioUrl: q.parent_sample_audio_url ?? null,
         options: (q.options || []).map((opt) => ({
           id: opt.id,
           optionText: opt.optionText,
@@ -171,6 +176,8 @@ export const TestService = {
       isActive: Boolean(data.exam.is_active),
       questions: data.questions.map((q: any) => ({
         questionId: q.question_id,
+        parentId: q.parent_id ?? null,
+        orderIndex: Number(q.order_index ?? 0),
         orderNumber: Number(q.order_number),
         point: Number(q.point),
         skill: q.skill,
@@ -179,6 +186,9 @@ export const TestService = {
         content: q.content,
         mediaUrl: q.media_url,
         sampleAudioUrl: q.sample_audio_url,
+        parentContent: q.parent_content ?? null,
+        parentMediaUrl: q.parent_media_url ?? null,
+        parentSampleAudioUrl: q.parent_sample_audio_url ?? null,
         options: (q.options || []).map((opt: any) => ({
           id: opt.id,
           optionText: opt.optionText,

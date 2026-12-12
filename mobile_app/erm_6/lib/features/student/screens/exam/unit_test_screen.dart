@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import '../../services/submission_service.dart';
 import '../../services/test_service.dart';
@@ -37,10 +38,37 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
   // Lưu optionId (int) cho câu có lựa chọn, hoặc String cho câu điền từ
   final Map<int, dynamic> _userAnswers = {};
 
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  String? _playingAudioKey;
+  Duration _audioPosition = Duration.zero;
+  Duration _audioDuration = Duration.zero;
+  StreamSubscription<void>? _audioCompleteSub;
+  StreamSubscription<Duration>? _audioDurationSub;
+  StreamSubscription<Duration>? _audioPositionSub;
+
   @override
   void initState() {
     super.initState();
+    _initAudio();
     _generateExam();
+  }
+
+  void _initAudio() {
+    _audioCompleteSub = _audioPlayer.onPlayerComplete.listen((_) {
+      if (!mounted) return;
+      setState(() {
+        _playingAudioKey = null;
+        _audioPosition = Duration.zero;
+      });
+    });
+    _audioDurationSub = _audioPlayer.onDurationChanged.listen((d) {
+      if (!mounted || _playingAudioKey == null) return;
+      setState(() => _audioDuration = d);
+    });
+    _audioPositionSub = _audioPlayer.onPositionChanged.listen((p) {
+      if (!mounted || _playingAudioKey == null) return;
+      setState(() => _audioPosition = p);
+    });
   }
 
   Future<void> _generateExam() async {
@@ -85,13 +113,230 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _audioCompleteSub?.cancel();
+    _audioDurationSub?.cancel();
+    _audioPositionSub?.cancel();
+    _audioPlayer.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleAudio(String key, String url) async {
+    if (_playingAudioKey == key) {
+      await _audioPlayer.stop();
+      if (!mounted) return;
+      setState(() {
+        _playingAudioKey = null;
+        _audioPosition = Duration.zero;
+      });
+      return;
+    }
+
+    try {
+      await _audioPlayer.stop();
+      if (!mounted) return;
+      setState(() {
+        _playingAudioKey = key;
+        _audioPosition = Duration.zero;
+        _audioDuration = Duration.zero;
+      });
+      await _audioPlayer.play(UrlSource(url));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _playingAudioKey = null;
+        _audioPosition = Duration.zero;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không thể phát file nghe. Vui lòng kiểm tra kết nối hoặc link audio.')),
+      );
+    }
+  }
+
+  String _formatAudioDuration(Duration d) {
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  Widget _buildAudioPlayer(String key, String url, {String label = 'Nghe audio'}) {
+    final isPlaying = _playingAudioKey == key;
+    final progress = (isPlaying && _audioDuration.inMilliseconds > 0)
+        ? (_audioPosition.inMilliseconds / _audioDuration.inMilliseconds).clamp(0.0, 1.0)
+        : 0.0;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F7FF),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: () => _toggleAudio(key, url),
+            borderRadius: BorderRadius.circular(20),
+            child: CircleAvatar(
+              radius: 18,
+              backgroundColor: _primaryBlue,
+              child: Icon(
+                isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isPlaying ? 'Đang phát...' : label,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: _primaryBlue,
+                  ),
+                ),
+                if (isPlaying && _audioDuration.inMilliseconds > 0) ...[
+                  const SizedBox(height: 6),
+                  LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 4,
+                    backgroundColor: const Color(0xFFDBEAFE),
+                    valueColor: const AlwaysStoppedAnimation<Color>(_primaryBlue),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (isPlaying && _audioDuration.inMilliseconds > 0) ...[
+            const SizedBox(width: 8),
+            Text(
+              '${_formatAudioDuration(_audioPosition)} / ${_formatAudioDuration(_audioDuration)}',
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: _textSecondary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   String _formatTime(int totalSeconds) {
     final m = (totalSeconds ~/ 60).toString().padLeft(2, '0');
     final s = (totalSeconds % 60).toString().padLeft(2, '0');
     return '$m:$s';
+  }
+
+  /// Gom nhóm các câu hỏi con có cùng parentId liền kề nhau để hiển thị đề bài chung 1 lần
+  List<Map<String, dynamic>> _buildGroupedEntries() {
+    final List<Map<String, dynamic>> entries = [];
+    for (final raw in _questions) {
+      if (raw is! Map) continue;
+      final q = Map<String, dynamic>.from(raw);
+      final pId = (q['parentId'] as num?)?.toInt();
+
+      if (pId != null &&
+          entries.isNotEmpty &&
+          entries.last['isGroup'] == true &&
+          entries.last['parentId'] == pId) {
+        (entries.last['questions'] as List<Map<String, dynamic>>).add(q);
+      } else if (pId != null) {
+        entries.add({
+          'isGroup': true,
+          'parentId': pId,
+          'parentContent': q['parentContent']?.toString() ?? '',
+          'parentMediaUrl': q['parentMediaUrl']?.toString(),
+          'parentSampleAudioUrl': q['parentSampleAudioUrl']?.toString(),
+          'questions': <Map<String, dynamic>>[q],
+        });
+      } else {
+        entries.add({
+          'isGroup': false,
+          'question': q,
+        });
+      }
+    }
+    return entries;
+  }
+
+  Widget _buildSubQuestionBody(Map<String, dynamic> item) {
+    final qId = (item['questionId'] as num).toInt();
+    final orderNum = (item['orderNumber'] as num).toInt();
+    final opts = item['options'] is List ? item['options'] as List : [];
+    final audioUrl = item['sampleAudioUrl']?.toString().trim() ?? '';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Câu $orderNum. ${item['content'] ?? ''}',
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textPrimary),
+        ),
+        if (audioUrl.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _buildAudioPlayer('q_$qId', audioUrl, label: 'Nghe audio câu $orderNum'),
+        ],
+        const SizedBox(height: 12),
+        if (opts.isNotEmpty) ...[
+          for (final rawOpt in opts) ...[
+            Builder(
+              builder: (_) {
+                final opt = rawOpt as Map<String, dynamic>;
+                final optId = (opt['id'] as num).toInt();
+                final isSelected = _userAnswers[qId] == optId;
+                return GestureDetector(
+                  onTap: () => setState(() => _userAnswers[qId] = optId),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFFF0F7FF) : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected ? _primaryBlue : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isSelected
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          size: 18,
+                          color: isSelected ? _primaryBlue : const Color(0xFF94A3B8),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            opt['optionText']?.toString() ?? '',
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ] else ...[
+          TextField(
+            onChanged: (val) => _userAnswers[qId] = val,
+            decoration: InputDecoration(
+              hintText: 'Nhập câu trả lời của em...',
+              hintStyle: const TextStyle(fontSize: 13, color: _textSecondary),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   Future<void> _submitTest() async {
@@ -283,86 +528,69 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final item in _questions) ...[
-              Builder(
-                builder: (_) {
-                  final qId = (item['questionId'] as num).toInt();
-                  final orderNum = (item['orderNumber'] as num).toInt();
-                  final opts = item['options'] is List ? item['options'] as List : [];
-
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+            for (final entry in _buildGroupedEntries()) ...[
+              if (entry['isGroup'] == true) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if ((entry['parentContent'] as String).isNotEmpty) ...[
                         Text(
-                          'Câu $orderNum. ${item['content']}',
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textPrimary),
+                          entry['parentContent'] as String,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: _primaryBlue,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      if ((entry['parentMediaUrl'] as String?)?.isNotEmpty == true) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.network(
+                            entry['parentMediaUrl'] as String,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          ),
                         ),
                         const SizedBox(height: 12),
-                        if (opts.isNotEmpty) ...[
-                          for (final rawOpt in opts) ...[
-                            Builder(
-                              builder: (_) {
-                                final opt = rawOpt as Map<String, dynamic>;
-                                final optId = (opt['id'] as num).toInt();
-                                final isSelected = _userAnswers[qId] == optId;
-                                return GestureDetector(
-                                  onTap: () => setState(() => _userAnswers[qId] = optId),
-                                  child: Container(
-                                    margin: const EdgeInsets.only(bottom: 8),
-                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                                    decoration: BoxDecoration(
-                                      color: isSelected ? const Color(0xFFF0F7FF) : const Color(0xFFF8FAFC),
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: isSelected ? _primaryBlue : const Color(0xFFE2E8F0),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          isSelected
-                                              ? Icons.radio_button_checked_rounded
-                                              : Icons.radio_button_unchecked_rounded,
-                                          size: 18,
-                                          color: isSelected ? _primaryBlue : const Color(0xFF94A3B8),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            opt['optionText']?.toString() ?? '',
-                                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ] else ...[
-                          TextField(
-                            onChanged: (val) => _userAnswers[qId] = val,
-                            decoration: InputDecoration(
-                              hintText: 'Nhập câu trả lời của em...',
-                              hintStyle: const TextStyle(fontSize: 13, color: _textSecondary),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                          ),
-                        ],
                       ],
-                    ),
-                  );
-                },
-              ),
+                      if ((entry['parentSampleAudioUrl'] as String?)?.trim().isNotEmpty == true) ...[
+                        _buildAudioPlayer(
+                          'parent_${entry['parentId']}',
+                          (entry['parentSampleAudioUrl'] as String).trim(),
+                          label: 'Nghe bài nghe',
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      const Divider(height: 20, color: Color(0xFFE2E8F0)),
+                      for (final subQ in (entry['questions'] as List<Map<String, dynamic>>)) ...[
+                        _buildSubQuestionBody(subQ),
+                        const SizedBox(height: 12),
+                      ],
+                    ],
+                  ),
+                ),
+              ] else ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: _buildSubQuestionBody(entry['question'] as Map<String, dynamic>),
+                ),
+              ],
             ],
             const SizedBox(height: 8),
             ElevatedButton(

@@ -33,6 +33,8 @@ export interface TestOptionViewDto {
 
 export interface TestQuestionViewDto {
   questionId: number;
+  parentId: number | null;
+  orderIndex: number;
   orderNumber: number;
   point: number;
   skill: string;
@@ -41,6 +43,9 @@ export interface TestQuestionViewDto {
   content: string;
   mediaUrl: string | null;
   sampleAudioUrl: string | null;
+  parentContent: string | null;
+  parentMediaUrl: string | null;
+  parentSampleAudioUrl: string | null;
   options: TestOptionViewDto[];
 }
 
