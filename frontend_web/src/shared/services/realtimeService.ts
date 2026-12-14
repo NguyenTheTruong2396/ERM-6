@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { authService, detectPortalFromPath } from './authService';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+import { API_BASE_URL as API_BASE } from '@shared/config/apiConfig';
 
 type DomainListener = {
   domains: Set<string>;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/services/realtime_service.dart';
 import '../services/analytics_service.dart';
 import '../services/lesson_service.dart';
@@ -142,6 +143,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     const books = [
       {
         'volume': 1,
@@ -269,17 +271,17 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'Sách giáo khoa Tiếng Anh 6',
-                    style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                    style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
                   ),
                   Row(
                     children: [
-                      Icon(Icons.swipe_rounded, size: 15, color: Colors.grey.shade500),
+                      Icon(Icons.swipe_rounded, size: 15, color: colors.textSecondary),
                       const SizedBox(width: 4),
                       Text(
                         'Kéo chọn tập',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.grey.shade500),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colors.textSecondary),
                       ),
                     ],
                   ),
@@ -368,9 +370,9 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Góc học tập của em',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _textPrimary),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: colors.textPrimary),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -555,16 +557,20 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
             const SizedBox(height: 12),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w900,
-                color: _textPrimary,
+                color: AppThemeColors.of(context).textPrimary,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               unitRange,
-              style: const TextStyle(fontSize: 11.5, color: _textSecondary, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: AppThemeColors.of(context).textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -579,12 +585,13 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     required String value,
     required String label,
   }) {
+    final colors = AppThemeColors.of(context);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: colors.border),
       ),
       child: Row(
         children: [
@@ -592,7 +599,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: bgColor,
+              color: colors.isDark ? color.withValues(alpha: 0.15) : bgColor,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: color, size: 22),
@@ -604,14 +611,14 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               children: [
                 Text(
                   value,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _textPrimary),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: colors.textPrimary),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: _textSecondary, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: 11, color: colors.textSecondary, fontWeight: FontWeight.w600),
                 ),
               ],
             ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/services/realtime_service.dart';
 import '../services/analytics_service.dart';
 
@@ -64,6 +65,7 @@ class _KnowledgeAnalyticsScreenState extends State<KnowledgeAnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final summary = _data?['summary'] is Map<String, dynamic>
         ? _data!['summary'] as Map<String, dynamic>
         : <String, dynamic>{};
@@ -84,18 +86,18 @@ class _KnowledgeAnalyticsScreenState extends State<KnowledgeAnalyticsScreen> {
     final totalLessons = (summary['totalLessons'] as num?)?.toInt() ?? 0;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.card,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           'Phân tích năng lực kiến thức',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _textPrimary),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: colors.textPrimary),
         ),
       ),
       body: RefreshIndicator(
@@ -158,17 +160,17 @@ class _KnowledgeAnalyticsScreenState extends State<KnowledgeAnalyticsScreen> {
 
                       if (skills.isNotEmpty) ...[
                         const SizedBox(height: 22),
-                        const Text(
+                        Text(
                           'Năng lực theo kỹ năng',
-                          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
                         ),
                         const SizedBox(height: 10),
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: colors.card,
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: colors.border),
                           ),
                           child: Column(
                             children: [
@@ -188,10 +190,10 @@ class _KnowledgeAnalyticsScreenState extends State<KnowledgeAnalyticsScreen> {
                                             children: [
                                               Text(
                                                 s['category']?.toString() ?? 'Kỹ năng',
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 13.5,
                                                   fontWeight: FontWeight.w800,
-                                                  color: _textPrimary,
+                                                  color: colors.textPrimary,
                                                 ),
                                               ),
                                               Text(
@@ -210,7 +212,7 @@ class _KnowledgeAnalyticsScreenState extends State<KnowledgeAnalyticsScreen> {
                                             child: LinearProgressIndicator(
                                               value: fraction,
                                               minHeight: 8,
-                                              backgroundColor: const Color(0xFFE2E8F0),
+                                              backgroundColor: colors.border,
                                               color: pct >= 80 ? _completedGreen : _primaryBlue,
                                             ),
                                           ),
@@ -229,7 +231,7 @@ class _KnowledgeAnalyticsScreenState extends State<KnowledgeAnalyticsScreen> {
                         const SizedBox(height: 22),
                         Text(
                           'Kiến thức cần củng cố (${gaps.length})',
-                          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
                         ),
                         const SizedBox(height: 10),
                         for (final g in gaps) _buildKcCard(g, isGap: true),
@@ -238,20 +240,20 @@ class _KnowledgeAnalyticsScreenState extends State<KnowledgeAnalyticsScreen> {
                       const SizedBox(height: 22),
                       Text(
                         'Chi tiết đơn vị kiến thức (${masteries.length})',
-                        style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                        style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
                       ),
                       const SizedBox(height: 10),
                       if (masteries.isEmpty)
                         Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: colors.card,
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                            border: Border.all(color: colors.border),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Chưa có dữ liệu theo dõi KC. Em hãy làm bài kiểm tra để hệ thống đánh giá chi tiết từng đơn vị kiến thức.',
-                            style: TextStyle(fontSize: 13, color: _textSecondary, height: 1.45),
+                            style: TextStyle(fontSize: 13, color: colors.textSecondary, height: 1.45),
                           ),
                         )
                       else
@@ -282,15 +284,16 @@ class _KnowledgeAnalyticsScreenState extends State<KnowledgeAnalyticsScreen> {
   }
 
   Widget _buildKcCard(Map<String, dynamic> k, {required bool isGap}) {
+    final colors = AppThemeColors.of(context);
     final pct = (k['masteryPercent'] as num?)?.toDouble() ?? 0;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isGap ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0),
+          color: isGap ? const Color(0xFFFECACA) : colors.border,
         ),
       ),
       child: Row(
@@ -301,12 +304,12 @@ class _KnowledgeAnalyticsScreenState extends State<KnowledgeAnalyticsScreen> {
               children: [
                 Text(
                   k['kcName']?.toString() ?? k['kcCode']?.toString() ?? 'KC',
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: _textPrimary),
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: colors.textPrimary),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   '${k['kcCode'] ?? ''} • ${k['category'] ?? ''}${k['unitTitle'] != null ? ' • ${k['unitTitle']}' : ''}',
-                  style: const TextStyle(fontSize: 11.5, color: _textSecondary),
+                  style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
                 ),
               ],
             ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../services/submission_service.dart';
 import '../../services/test_service.dart';
 import 'test_result_screen.dart';
@@ -276,7 +277,7 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
       children: [
         Text(
           'Câu $orderNum. ${item['content'] ?? ''}',
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textPrimary),
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppThemeColors.of(context).textPrimary),
         ),
         if (audioUrl.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -290,16 +291,21 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
                 final opt = rawOpt as Map<String, dynamic>;
                 final optId = (opt['id'] as num).toInt();
                 final isSelected = _userAnswers[qId] == optId;
+                final colors = AppThemeColors.of(context);
                 return GestureDetector(
                   onTap: () => setState(() => _userAnswers[qId] = optId),
                   child: Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                     decoration: BoxDecoration(
-                      color: isSelected ? const Color(0xFFF0F7FF) : const Color(0xFFF8FAFC),
+                      color: isSelected
+                          ? (colors.isDark
+                              ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                              : const Color(0xFFF0F7FF))
+                          : colors.subCard,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: isSelected ? _primaryBlue : const Color(0xFFE2E8F0),
+                        color: isSelected ? _primaryBlue : colors.border,
                       ),
                     ),
                     child: Row(
@@ -309,13 +315,17 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
                               ? Icons.radio_button_checked_rounded
                               : Icons.radio_button_unchecked_rounded,
                           size: 18,
-                          color: isSelected ? _primaryBlue : const Color(0xFF94A3B8),
+                          color: isSelected ? _primaryBlue : colors.textMuted,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             opt['optionText']?.toString() ?? '',
-                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
                           ),
                         ),
                       ],
@@ -471,19 +481,20 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.card,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close_rounded, color: _textPrimary),
+          icon: Icon(Icons.close_rounded, color: colors.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           'Bài kiểm tra tổng hợp',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _textPrimary),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: colors.textPrimary),
         ),
         actions: [
           if (!_isLoading && _errorMessage == null)
@@ -517,7 +528,7 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
               Text(
                 _errorMessage!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: _textPrimary),
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: colors.textPrimary),
               ),
             ],
           ),
@@ -534,9 +545,9 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
                   margin: const EdgeInsets.only(bottom: 16),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: colors.card,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: colors.border),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -571,7 +582,7 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
                         ),
                         const SizedBox(height: 12),
                       ],
-                      const Divider(height: 20, color: Color(0xFFE2E8F0)),
+                      Divider(height: 20, color: colors.border),
                       for (final subQ in (entry['questions'] as List<Map<String, dynamic>>)) ...[
                         _buildSubQuestionBody(subQ),
                         const SizedBox(height: 12),
@@ -584,9 +595,9 @@ class _UnitTestScreenState extends State<UnitTestScreen> {
                   margin: const EdgeInsets.only(bottom: 16),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: colors.card,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: colors.border),
                   ),
                   child: _buildSubQuestionBody(entry['question'] as Map<String, dynamic>),
                 ),

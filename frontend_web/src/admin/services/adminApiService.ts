@@ -1,6 +1,6 @@
 import { authService } from '@shared/services/authService';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+import { API_BASE_URL as API_BASE } from '@shared/config/apiConfig';
 
 function getAuthHeaders(isJson = true): HeadersInit {
   const token = authService.getToken('admin');
@@ -159,5 +159,34 @@ export const adminApiService = {
   },
   updateRoadmap(id: number, payload: { priorityLevel?: number; status?: 'IN_PROGRESS' | 'COMPLETED' }) {
     return requestJson(`/roadmap/admin/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+  },
+
+  // System Settings
+  getSystemSettings(signal?: AbortSignal) {
+    return requestJson<{
+      id: number;
+      logoApp: string | null;
+      smtpEmail: string | null;
+      hasSmtpPassword: boolean;
+      smsGatewayUrl: string | null;
+      hasSmsGatewayToken: boolean;
+      theme: string;
+      defaultTimeExam: number;
+      masteryThreshold: number;
+      isActive: boolean;
+    }>('/system', { signal });
+  },
+  updateSystemSettings(payload: {
+    logoApp?: string | null;
+    smtpEmail?: string | null;
+    smtpPassword?: string | null;
+    smsGatewayUrl?: string | null;
+    smsGatewayToken?: string | null;
+    theme?: string;
+    defaultTimeExam?: number;
+    masteryThreshold?: number;
+    isActive?: boolean;
+  }) {
+    return requestJson('/system', { method: 'PATCH', body: JSON.stringify(payload) });
   },
 };

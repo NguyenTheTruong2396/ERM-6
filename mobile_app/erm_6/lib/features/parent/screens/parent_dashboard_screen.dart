@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/services/realtime_service.dart';
 import '../services/parent_analytics_service.dart';
 import '../widgets/child_selector_sheet.dart';
@@ -224,7 +225,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppThemeColors.of(context).card,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: const Color(0xFFFECDD3)),
                 ),
@@ -388,9 +389,9 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
               const SizedBox(height: 22),
 
               // 4. Báo cáo phân tích
-              const Text(
+              Text(
                 'Báo cáo phân tích năng lực',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _textPrimary),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppThemeColors.of(context).textPrimary),
               ),
               const SizedBox(height: 10),
               _AnalysisCard(
@@ -433,12 +434,13 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: colors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -446,17 +448,17 @@ class _MetricCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
+              color: color.withValues(alpha: colors.isDark ? 0.2 : 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: color, size: 20),
           ),
           const SizedBox(height: 12),
-          Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+          Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colors.textSecondary)),
           const SizedBox(height: 4),
-          Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+          Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: colors.textPrimary)),
           const SizedBox(height: 2),
-          Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+          Text(subtitle, style: TextStyle(fontSize: 11, color: colors.textMuted)),
         ],
       ),
     );
@@ -480,19 +482,23 @@ class _AnalysisCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: colors.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: colors.isDark ? accentColor.withValues(alpha: 0.18) : bgColor,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Icon(icon, color: accentColor, size: 20),
           ),
           const SizedBox(width: 14),
@@ -504,7 +510,7 @@ class _AnalysisCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   description,
-                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569), height: 1.4),
+                  style: TextStyle(fontSize: 12.5, color: colors.textSecondary, height: 1.4),
                 ),
               ],
             ),

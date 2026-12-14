@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 
 class UnitCardWidget extends StatelessWidget {
   final int unitNumber;
@@ -30,16 +31,21 @@ class UnitCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final bool isCompleted = progress >= 1.0;
     final int percent = (progress * 100).round();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: isCompleted ? _completedBg : Colors.white,
+        color: isCompleted
+            ? (colors.isDark ? const Color(0xFF064E3B).withValues(alpha: 0.35) : _completedBg)
+            : colors.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isCompleted ? _completedBorder : const Color(0xFFE2E8F0),
+          color: isCompleted
+              ? (colors.isDark ? const Color(0xFF10B981).withValues(alpha: 0.5) : _completedBorder)
+              : colors.border,
           width: isCompleted ? 1.3 : 1.0,
         ),
         boxShadow: [
@@ -91,18 +97,18 @@ class UnitCardWidget extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
-                        color: _textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: _textSecondary,
+                        color: colors.textSecondary,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -141,7 +147,7 @@ class UnitCardWidget extends StatelessWidget {
               const SizedBox(width: 8),
               Icon(
                 Icons.chevron_right_rounded,
-                color: isCompleted ? _completedGreenStart : _textSecondary,
+                color: isCompleted ? _completedGreenStart : colors.textSecondary,
                 size: 20,
               ),
             ],

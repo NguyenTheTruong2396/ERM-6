@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 
 class TestResultScreen extends StatelessWidget {
   final String unitTitle;
@@ -42,24 +43,25 @@ class TestResultScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final safeTotal = totalQuestions > 0 ? totalQuestions : 1;
     final computedScore = score ?? ((correctCount / safeTotal) * 10);
     final scoreText = computedScore.toStringAsFixed(1);
     final passed = isPassed ?? (computedScore >= (passingScore ?? 5.0));
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.card,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           'Kết quả & Đáp án chi tiết',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _textPrimary),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: colors.textPrimary),
         ),
       ),
       body: SingleChildScrollView(
@@ -147,9 +149,15 @@ class TestResultScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0F9FF),
+                  color: colors.isDark
+                      ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                      : const Color(0xFFF0F9FF),
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFBAE6FD)),
+                  border: Border.all(
+                    color: colors.isDark
+                        ? const Color(0xFF3B82F6).withValues(alpha: 0.4)
+                        : const Color(0xFFBAE6FD),
+                  ),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -167,14 +175,14 @@ class TestResultScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Đã cập nhật Lộ trình học tập AI',
-                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Hệ thống đã phân tích ${savedRoadmap.length} đơn vị kiến thức và lưu gợi ý ôn tập vào mục Lộ trình cá nhân của em.',
-                            style: const TextStyle(fontSize: 12.5, color: _textSecondary, height: 1.4),
+                            style: TextStyle(fontSize: 12.5, color: colors.textSecondary, height: 1.4),
                           ),
                         ],
                       ),
@@ -186,9 +194,9 @@ class TestResultScreen extends StatelessWidget {
 
             const SizedBox(height: 22),
             if (reviewDetails.isNotEmpty) ...[
-              const Text(
+              Text(
                 'Đáp án & Lời giải chi tiết',
-                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
               ),
               const SizedBox(height: 12),
               for (final item in reviewDetails) ...[
@@ -204,10 +212,16 @@ class TestResultScreen extends StatelessWidget {
                       margin: const EdgeInsets.only(bottom: 12),
                       padding: const EdgeInsets.all(15),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: colors.card,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: isCorrect ? const Color(0xFF6EE7B7) : const Color(0xFFFECDD3),
+                          color: isCorrect
+                              ? (colors.isDark
+                                  ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                                  : const Color(0xFF6EE7B7))
+                              : (colors.isDark
+                                  ? const Color(0xFFF43F5E).withValues(alpha: 0.5)
+                                  : const Color(0xFFFECDD3)),
                         ),
                       ),
                       child: Column(
@@ -225,10 +239,10 @@ class TestResultScreen extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   'Câu ${item['orderNumber']}. ${item['content']}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w800,
-                                    color: _textPrimary,
+                                    color: colors.textPrimary,
                                   ),
                                 ),
                               ),
@@ -277,7 +291,7 @@ class TestResultScreen extends StatelessWidget {
                             const SizedBox(height: 6),
                             Text(
                               explanation,
-                              style: const TextStyle(fontSize: 12.5, color: _textSecondary, height: 1.4),
+                              style: TextStyle(fontSize: 12.5, color: colors.textSecondary, height: 1.4),
                             ),
                           ],
                         ],

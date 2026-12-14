@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/services/family_service.dart';
 import '../../../core/services/realtime_service.dart';
 import '../widgets/child_selector_sheet.dart';
@@ -155,6 +156,7 @@ class _ParentMainScreenState extends State<ParentMainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final bool hasChildren = _childrenList.isNotEmpty;
     final ChildInfo? activeChild = hasChildren ? _childrenList[_selectedChildIndex] : null;
 
@@ -183,9 +185,9 @@ class _ParentMainScreenState extends State<ParentMainScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.card,
         elevation: 0,
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
@@ -209,12 +211,12 @@ class _ParentMainScreenState extends State<ParentMainScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Cổng Phụ huynh ERM-6',
                     style: TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w900,
-                      color: _textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                   Text(
@@ -238,16 +240,16 @@ class _ParentMainScreenState extends State<ParentMainScreen> {
         children: pages,
       ),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colors.border)),
         ),
         child: BottomNavigationBar(
           currentIndex: _currentIndex,
           onTap: (index) => setState(() => _currentIndex = index),
-          backgroundColor: Colors.white,
+          backgroundColor: colors.card,
           type: BottomNavigationBarType.fixed,
           selectedItemColor: _primaryBlue,
-          unselectedItemColor: const Color(0xFF94A3B8),
+          unselectedItemColor: colors.textMuted,
           selectedLabelStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
           unselectedLabelStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
           elevation: 0,

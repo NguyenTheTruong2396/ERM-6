@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/services/realtime_service.dart';
 import '../services/lesson_service.dart';
 import '../services/test_service.dart';
@@ -209,13 +210,14 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
     required bool isUnlocked,
     required Color accentColor,
   }) {
+    final colors = AppThemeColors.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: isUnlocked ? accentColor.withValues(alpha: 0.06) : const Color(0xFFF8FAFC),
+        color: isUnlocked ? accentColor.withValues(alpha: colors.isDark ? 0.14 : 0.06) : colors.subCard,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isUnlocked ? accentColor.withValues(alpha: 0.45) : const Color(0xFFE2E8F0),
+          color: isUnlocked ? accentColor.withValues(alpha: 0.45) : colors.border,
           width: isUnlocked ? 1.4 : 1.0,
         ),
       ),
@@ -258,12 +260,12 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: isUnlocked ? accentColor : const Color(0xFFE2E8F0),
+                  color: isUnlocked ? accentColor : colors.border,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
                   isUnlocked ? Icons.assignment_turned_in_rounded : Icons.lock_rounded,
-                  color: isUnlocked ? Colors.white : const Color(0xFF64748B),
+                  color: isUnlocked ? Colors.white : colors.textSecondary,
                   size: 22,
                 ),
               ),
@@ -277,7 +279,7 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w900,
-                        color: isUnlocked ? _textPrimary : _textSecondary,
+                        color: isUnlocked ? colors.textPrimary : colors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -286,7 +288,7 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: isUnlocked ? accentColor : _textSecondary,
+                        color: isUnlocked ? accentColor : colors.textSecondary,
                       ),
                     ),
                   ],
@@ -294,7 +296,7 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
               ),
               Icon(
                 isUnlocked ? Icons.chevron_right_rounded : Icons.lock_outline_rounded,
-                color: isUnlocked ? accentColor : _textSecondary,
+                color: isUnlocked ? accentColor : colors.textSecondary,
                 size: 20,
               ),
             ],
@@ -313,6 +315,7 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
     required Color accentColor,
     required Color gradientEndColor,
   }) {
+    final colors = AppThemeColors.of(context);
     final progressMap = _buildProgressByUnitNumber();
     final idMap = _buildIdByUnitNumber();
 
@@ -342,7 +345,7 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: colors.card,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: accentColor.withValues(alpha: 0.25)),
                   boxShadow: [
@@ -403,7 +406,7 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
                         children: [
                           Text(
                             title,
-                            style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                            style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
                           ),
                           const SizedBox(height: 6),
                           Row(
@@ -435,16 +438,16 @@ class _StudentSgkScreenState extends State<StudentSgkScreen> {
             const SizedBox(height: 20),
             Text(
               'Danh sách bài học Tập $volume (6 Unit & 2 Review)',
-              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
             ),
             const SizedBox(height: 12),
             if (units.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Text(
                   'Chưa tải được danh sách bài học. Kéo xuống để thử lại.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: _textSecondary, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: colors.textSecondary, fontWeight: FontWeight.w600),
                 ),
               ),
             for (final u in units) ...[

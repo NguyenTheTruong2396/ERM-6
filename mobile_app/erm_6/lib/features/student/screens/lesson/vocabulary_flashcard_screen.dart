@@ -3,6 +3,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/tts_helper.dart';
 import '../../services/lesson_service.dart';
 import '../../services/speech_ai_service.dart';
@@ -278,30 +279,31 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.card,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
           onPressed: () {
             if (Navigator.of(context).canPop()) {
               Navigator.of(context).pop();
             }
           },
         ),
-        title: const Text(
+        title: Text(
           'Từ vựng & Luyện phát âm',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _textPrimary),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: colors.textPrimary),
         ),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _vocabList.isEmpty
-          ? const Center(
-        child: Text('Bài học này chưa có thẻ từ vựng.', style: TextStyle(color: _textSecondary)),
+          ? Center(
+        child: Text('Bài học này chưa có thẻ từ vựng.', style: TextStyle(color: colors.textSecondary)),
       )
           : SingleChildScrollView(
         controller: _scrollController,
@@ -325,12 +327,18 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: colors.isDark
+                        ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                        : const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     'Đã đọc ${_wordScores.length} / ${_vocabList.length} từ',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _primaryBlue),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: colors.isDark ? const Color(0xFF60A5FA) : _primaryBlue,
+                    ),
                   ),
                 ),
               ],
@@ -691,9 +699,9 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
             const SizedBox(height: 24),
 
             // Danh sách đầy đủ các từ vựng ở bên dưới để chọn xem & theo dõi % từng từ
-            const Text(
+            Text(
               'Chọn từ vựng để luyện đọc',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _textPrimary),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: colors.textPrimary),
             ),
             const SizedBox(height: 10),
 
@@ -716,13 +724,23 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? const Color(0xFFEFF6FF)
-                            : (isDone ? const Color(0xFFF0FDF8) : Colors.white),
+                            ? (colors.isDark
+                                ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                                : const Color(0xFFEFF6FF))
+                            : (isDone
+                                ? (colors.isDark
+                                    ? const Color(0xFF064E3B).withValues(alpha: 0.35)
+                                    : const Color(0xFFF0FDF8))
+                                : colors.card),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: isSelected
                               ? _primaryBlue
-                              : (isDone ? const Color(0xFF6EE7B7) : const Color(0xFFE2E8F0)),
+                              : (isDone
+                                  ? (colors.isDark
+                                      ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                                      : const Color(0xFF6EE7B7))
+                                  : colors.border),
                           width: isSelected ? 1.6 : 1.0,
                         ),
                       ),
@@ -734,7 +752,7 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
                             icon: Icon(
                               Icons.volume_up_rounded,
                               size: 22,
-                              color: isSelected ? _primaryBlue : _textSecondary,
+                              color: isSelected ? _primaryBlue : colors.textSecondary,
                             ),
                             onPressed: () {
                               _selectCard(i);
@@ -755,15 +773,17 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
                                       style: TextStyle(
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.w900,
-                                        color: isSelected ? _primaryBlue : _textPrimary,
+                                        color: isSelected
+                                            ? (colors.isDark ? const Color(0xFF60A5FA) : _primaryBlue)
+                                            : colors.textPrimary,
                                       ),
                                     ),
                                     if (phonetic.isNotEmpty)
                                       Text(
                                         phonetic,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
-                                          color: _textSecondary,
+                                          color: colors.textSecondary,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -775,9 +795,9 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
                                     meaning,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
-                                      color: _textSecondary,
+                                      color: colors.textSecondary,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -808,15 +828,15 @@ class _VocabularyFlashcardScreenState extends State<VocabularyFlashcardScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
+                                color: colors.subCard,
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Chưa đọc',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: _textSecondary,
+                                  color: colors.textSecondary,
                                 ),
                               ),
                             ),

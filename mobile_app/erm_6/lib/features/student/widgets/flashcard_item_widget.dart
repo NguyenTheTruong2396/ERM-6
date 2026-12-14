@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 
 class FlashcardItemWidget extends StatelessWidget {
   final String word;
@@ -29,6 +30,7 @@ class FlashcardItemWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return GestureDetector(
       onTap: onFlip,
       child: Container(
@@ -42,9 +44,9 @@ class FlashcardItemWidget extends StatelessWidget {
             end: Alignment.bottomRight,
           )
               : null,
-          color: isFlipped ? null : Colors.white,
+          color: isFlipped ? null : colors.card,
           borderRadius: BorderRadius.circular(24),
-          border: isFlipped ? null : Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
+          border: isFlipped ? null : Border.all(color: colors.border, width: 1.5),
           boxShadow: [
             BoxShadow(
               color: _primaryBlue.withValues(alpha: 0.08),
@@ -62,7 +64,7 @@ class FlashcardItemWidget extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: isFlipped ? Colors.white.withValues(alpha: 0.2) : const Color(0xFFF1F5F9),
+                    color: isFlipped ? Colors.white.withValues(alpha: 0.2) : colors.subCard,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -89,18 +91,18 @@ class FlashcardItemWidget extends StatelessWidget {
                   Text(
                     word,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w900,
-                      color: _textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     ipa,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
-                      color: _textSecondary,
+                      color: colors.textSecondary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

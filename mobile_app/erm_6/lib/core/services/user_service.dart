@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import '../constants/api_endpoints.dart';
 import 'auth_service.dart';
 
 class UserService {
   static const String _envUsersUrl = String.fromEnvironment('USERS_API_URL');
-  static const String _localBaseUrl = 'http://127.0.0.1:5000/api/users';
-  static const String _emulatorBaseUrl = 'http://10.0.2.2:5000/api/users';
+  static const String _localBaseUrl = '${ApiEndpoints.localHost}${ApiEndpoints.users}';
+  static const String _emulatorBaseUrl = '${ApiEndpoints.emulatorHost}${ApiEndpoints.users}';
 
   static String? _activeBaseUrl;
 
@@ -34,8 +35,14 @@ class UserService {
     final clean = rawUrl.trim();
     if (Platform.isAndroid && _activeBaseUrl == _emulatorBaseUrl) {
       return clean
-          .replaceFirst('http://localhost:5000', 'http://10.0.2.2:5000')
-          .replaceFirst('http://127.0.0.1:5000', 'http://10.0.2.2:5000');
+          .replaceFirst('http://localhost:5000', ApiEndpoints.emulatorOrigin)
+          .replaceFirst('http://127.0.0.1:5000', ApiEndpoints.emulatorOrigin)
+          .replaceFirst(ApiEndpoints.localOrigin, ApiEndpoints.emulatorOrigin);
+    }
+    if (ApiEndpoints.localOrigin != 'http://127.0.0.1:5000') {
+      return clean
+          .replaceFirst('http://localhost:5000', ApiEndpoints.localOrigin)
+          .replaceFirst('http://127.0.0.1:5000', ApiEndpoints.localOrigin);
     }
     return clean;
   }

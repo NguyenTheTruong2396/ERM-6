@@ -4,6 +4,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/utils/tts_helper.dart';
 import '../../services/lesson_service.dart';
@@ -1130,21 +1131,22 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.card,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
           onPressed: () {
             if (Navigator.of(context).canPop()) Navigator.of(context).pop();
           },
         ),
         title: Text(
           widget.unitTitle,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: _textPrimary),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: colors.textPrimary),
         ),
       ),
       body: _isLoading
@@ -1382,38 +1384,57 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
 
         // 3. Nội dung bài học & bài tập SGK từ cột contents (JSONB)
         if (headerTitle.isNotEmpty || pages.isNotEmpty) ...[
-          Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFBFDBFE)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.auto_stories_rounded, color: _primaryBlue, size: 22),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    headerTitle,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _primaryBlue),
+          Builder(
+            builder: (ctx) {
+              final colors = AppThemeColors.of(ctx);
+              return Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: colors.isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.35) : const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: colors.isDark ? const Color(0xFF3B82F6).withValues(alpha: 0.4) : const Color(0xFFBFDBFE),
                   ),
                 ),
-                if (pages.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.auto_stories_rounded,
+                      color: colors.isDark ? const Color(0xFF60A5FA) : _primaryBlue,
+                      size: 22,
                     ),
-                    child: Text(
-                      'Trang $pages',
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _primaryBlue),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        headerTitle,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: colors.isDark ? const Color(0xFF93C5FD) : _primaryBlue,
+                        ),
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                    if (pages.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: colors.card,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Trang $pages',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: colors.isDark ? const Color(0xFF93C5FD) : _primaryBlue,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
         ],
 
@@ -1879,6 +1900,7 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
   }
 
   Widget _buildAudioPlayerWidget(String src, String audioKey, {String? title}) {
+    final colors = AppThemeColors.of(context);
     final isPlaying = _playingKey == audioKey;
     final totalMs = _audioDuration.inMilliseconds;
     final posMs = _audioPosition.inMilliseconds.clamp(0, totalMs > 0 ? totalMs : 0);
@@ -1887,10 +1909,14 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: isPlaying ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC),
+        color: isPlaying
+            ? (colors.isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.35) : const Color(0xFFEFF6FF))
+            : colors.subCard,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isPlaying ? _primaryBlue : const Color(0xFFBFDBFE),
+          color: isPlaying
+              ? _primaryBlue
+              : (colors.isDark ? colors.border : const Color(0xFFBFDBFE)),
         ),
       ),
       child: Column(
@@ -1921,10 +1947,10 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                   children: [
                     Text(
                       title?.isNotEmpty == true ? title! : 'File nghe bài học (.mp3)',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
-                        color: _textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -3202,10 +3228,10 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppThemeColors.of(context).card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: _hasCompletedPractice ? const Color(0xFF6EE7B7) : const Color(0xFFE2E8F0),
+          color: _hasCompletedPractice ? const Color(0xFF6EE7B7) : AppThemeColors.of(context).border,
         ),
       ),
       child: Column(
@@ -3230,7 +3256,12 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
               Expanded(
                 child: Text(
                   instruction.isNotEmpty ? instruction : 'Hoạt động thực hành',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textPrimary, height: 1.4),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppThemeColors.of(context).textPrimary,
+                    height: 1.4,
+                  ),
                 ),
               ),
               if (type == 'dialogue' && fullDialogueText.isNotEmpty) ...[
@@ -3404,9 +3435,9 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: AppThemeColors.of(context).subCard,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppThemeColors.of(context).border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3427,10 +3458,10 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                             padding: const EdgeInsets.only(bottom: 6),
                             child: Text(
                               stage,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
                                 fontStyle: FontStyle.italic,
-                                color: _textSecondary,
+                                color: AppThemeColors.of(context).textSecondary,
                               ),
                             ),
                           );
@@ -3461,12 +3492,21 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                                   Expanded(
                                     child: RichText(
                                       text: TextSpan(
-                                        style: const TextStyle(fontSize: 13.5, color: _textPrimary, height: 1.45),
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          color: AppThemeColors.of(context).textPrimary,
+                                          height: 1.45,
+                                        ),
                                         children: [
                                           if (speaker.isNotEmpty)
                                             TextSpan(
                                               text: '$speaker: ',
-                                              style: const TextStyle(fontWeight: FontWeight.w900, color: _primaryBlue),
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w900,
+                                                color: AppThemeColors.of(context).isDark
+                                                    ? const Color(0xFF60A5FA)
+                                                    : _primaryBlue,
+                                              ),
                                             ),
                                           TextSpan(text: text),
                                         ],
@@ -4037,9 +4077,9 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
+                      color: AppThemeColors.of(context).subCard,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: AppThemeColors.of(context).border),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4086,10 +4126,10 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                                 Expanded(
                                   child: Text(
                                     headingText,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w700,
-                                      color: _textPrimary,
+                                      color: AppThemeColors.of(context).textPrimary,
                                       height: 1.4,
                                     ),
                                   ),
@@ -4118,10 +4158,10 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                                   isWordOrdering && rawWordListStr.isNotEmpty
                                       ? '$itemId. Sắp xếp từ:'
                                       : headingText,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w700,
-                                    color: _textPrimary,
+                                    color: AppThemeColors.of(context).textPrimary,
                                     height: 1.4,
                                   ),
                                 ),
@@ -4338,9 +4378,9 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                                       enabled: !_hasCompletedPractice,
                                       decoration: InputDecoration(
                                         filled: true,
-                                        fillColor: Colors.white,
+                                        fillColor: AppThemeColors.of(context).card,
                                         hintText: 'Chạm các từ trên để ghép hoặc tự gõ...',
-                                        hintStyle: const TextStyle(fontSize: 12.5, color: _textSecondary),
+                                        hintStyle: TextStyle(fontSize: 12.5, color: AppThemeColors.of(context).textSecondary),
                                         suffixIcon: !_hasCompletedPractice && ctrl.text.isNotEmpty
                                             ? IconButton(
                                                 icon: const Icon(Icons.clear_rounded, size: 18),
@@ -4361,9 +4401,9 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                               enabled: !_hasCompletedPractice,
                               decoration: InputDecoration(
                                 filled: true,
-                                fillColor: Colors.white,
+                                fillColor: AppThemeColors.of(context).card,
                                 hintText: 'Nhập câu trả lời của em...',
-                                hintStyle: const TextStyle(fontSize: 12.5, color: _textSecondary),
+                                hintStyle: TextStyle(fontSize: 12.5, color: AppThemeColors.of(context).textSecondary),
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                               ),
@@ -4414,9 +4454,9 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
+                      color: AppThemeColors.of(context).subCard,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: AppThemeColors.of(context).border),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4518,30 +4558,37 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                   }
                 }
 
+                final colors = AppThemeColors.of(context);
                 return Container(
                   margin: const EdgeInsets.only(top: 12),
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF0FDF8),
+                    color: colors.isDark
+                        ? const Color(0xFF064E3B).withValues(alpha: 0.35)
+                        : const Color(0xFFF0FDF8),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFA7F3D0)),
+                    border: Border.all(
+                      color: colors.isDark
+                          ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                          : const Color(0xFFA7F3D0),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Đáp án tham khảo${number != null ? ' (Bài $number)' : ''}:',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFF059669),
+                          color: colors.isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
                         ),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         rawAns,
-                        style: const TextStyle(fontSize: 12.5, color: _textPrimary, height: 1.45),
+                        style: TextStyle(fontSize: 12.5, color: colors.textPrimary, height: 1.45),
                       ),
                     ],
                   ),

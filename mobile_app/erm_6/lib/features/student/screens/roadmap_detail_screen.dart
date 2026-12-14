@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/services/realtime_service.dart';
 import '../services/roadmap_service.dart';
 
@@ -138,6 +139,7 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final isDynamic = widget.roadmapId != null;
     final isCompleted = _status == 'COMPLETED';
 
@@ -149,18 +151,18 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: colors.background,
         appBar: AppBar(
-          backgroundColor: Colors.white,
+          backgroundColor: colors.card,
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+            icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
             onPressed: () => Navigator.pop(context, _hasChanged),
           ),
-          title: const Text(
+          title: Text(
             'Chi tiết lộ trình bổ trợ',
-            style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: _textPrimary),
+            style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
           ),
         ),
         body: _isLoadingDetail && _tasks.isEmpty
@@ -277,23 +279,31 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
+                        color: colors.isDark
+                            ? const Color(0xFF78350F).withValues(alpha: 0.25)
+                            : const Color(0xFFFFFBEB),
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFFDE68A)),
+                        border: Border.all(
+                          color: colors.isDark
+                              ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
+                              : const Color(0xFFFDE68A),
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.auto_awesome_rounded, size: 18, color: Color(0xFFD97706)),
-                              SizedBox(width: 8),
+                              const Icon(Icons.auto_awesome_rounded, size: 18, color: Color(0xFFD97706)),
+                              const SizedBox(width: 8),
                               Text(
                                 'Đánh giá năng lực & Mục tiêu lộ trình',
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w900,
-                                  color: Color(0xFF92400E),
+                                  color: colors.isDark
+                                      ? const Color(0xFFFCD34D)
+                                      : const Color(0xFF92400E),
                                 ),
                               ),
                             ],
@@ -301,10 +311,12 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                           const SizedBox(height: 8),
                           Text(
                             widget.advice,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               height: 1.45,
-                              color: Color(0xFF78350F),
+                              color: colors.isDark
+                                  ? const Color(0xFFFDE68A)
+                                  : const Color(0xFF78350F),
                             ),
                           ),
                         ],
@@ -316,23 +328,23 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: colors.card,
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: colors.border),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.track_changes_rounded, size: 18, color: _primaryBlue),
-                              SizedBox(width: 8),
+                              const Icon(Icons.track_changes_rounded, size: 18, color: _primaryBlue),
+                              const SizedBox(width: 8),
                               Text(
                                 'Phạm vi kiến thức tổng hợp',
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w900,
-                                  color: _textPrimary,
+                                  color: colors.textPrimary,
                                 ),
                               ),
                             ],
@@ -340,10 +352,10 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                           const SizedBox(height: 8),
                           Text(
                             widget.focus,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               height: 1.45,
-                              color: _textSecondary,
+                              color: colors.textSecondary,
                             ),
                           ),
                         ],
@@ -351,9 +363,9 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    const Text(
+                    Text(
                       'Các chặng rèn luyện trong lộ trình này',
-                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
                     ),
                     const SizedBox(height: 12),
 
@@ -361,13 +373,13 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: colors.card,
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: colors.border),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Kiến thức này đang ở mức tốt. Em có thể xem lại trong SGK hoặc làm thêm bài luyện tập.',
-                          style: TextStyle(fontSize: 13, color: _textSecondary),
+                          style: TextStyle(fontSize: 13, color: colors.textSecondary),
                         ),
                       )
                     else
@@ -385,10 +397,18 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                               margin: const EdgeInsets.only(bottom: 12),
                               padding: const EdgeInsets.all(15),
                               decoration: BoxDecoration(
-                                color: isDone ? const Color(0xFFF0FDF8) : Colors.white,
+                                color: isDone
+                                    ? (colors.isDark
+                                        ? const Color(0xFF064E3B).withValues(alpha: 0.35)
+                                        : const Color(0xFFF0FDF8))
+                                    : colors.card,
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(
-                                  color: isDone ? const Color(0xFF6EE7B7) : const Color(0xFFE2E8F0),
+                                  color: isDone
+                                      ? (colors.isDark
+                                          ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                                          : const Color(0xFF6EE7B7))
+                                      : colors.border,
                                 ),
                               ),
                               child: Row(
@@ -437,10 +457,10 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                             if (minutes != null)
                                               Text(
                                                 '~$minutes phút',
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w700,
-                                                  color: _textSecondary,
+                                                  color: colors.textSecondary,
                                                 ),
                                               ),
                                           ],
@@ -448,19 +468,19 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                         if (actionType != null || minutes != null) const SizedBox(height: 5),
                                         Text(
                                           stepTitle,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w900,
-                                            color: _textPrimary,
+                                            color: colors.textPrimary,
                                           ),
                                         ),
                                         if (stepDetail.isNotEmpty) ...[
                                           const SizedBox(height: 4),
                                           Text(
                                             stepDetail,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 12.5,
-                                              color: _textSecondary,
+                                              color: colors.textSecondary,
                                               height: 1.4,
                                             ),
                                           ),

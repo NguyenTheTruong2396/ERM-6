@@ -1,6 +1,6 @@
 import { authService } from '@shared/services/authService';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+import { API_BASE_URL as API_BASE } from '@shared/config/apiConfig';
 
 export interface LinkedUserSummary {
   id: number;

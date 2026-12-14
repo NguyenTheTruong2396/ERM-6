@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import '../constants/api_endpoints.dart';
 import 'auth_service.dart';
 
 class FamilyService {
   static const String _envFamilyUrl = String.fromEnvironment('FAMILY_API_URL');
-  static const String _localBaseUrl = 'http://127.0.0.1:5000/api/family';
-  static const String _emulatorBaseUrl = 'http://10.0.2.2:5000/api/family';
+  static const String _localBaseUrl = '${ApiEndpoints.localHost}${ApiEndpoints.family}';
+  static const String _emulatorBaseUrl = '${ApiEndpoints.emulatorHost}${ApiEndpoints.family}';
 
   static String? _activeBaseUrl;
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/auth_service.dart';
 import '../../../../core/services/realtime_service.dart';
 import '../../../../core/services/user_service.dart';
@@ -135,12 +136,14 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
       ),
     ];
 
+    final colors = AppThemeColors.of(context);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: colors.background,
       extendBody: true,
       appBar: _currentIndex == 0
           ? AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.card,
         elevation: 0,
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
@@ -185,10 +188,10 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
                         'Xin chào $displayName',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
-                          color: _textPrimary,
+                          color: colors.textPrimary,
                         ),
                       ),
                       const Text(

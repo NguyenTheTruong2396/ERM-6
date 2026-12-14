@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutGrid, Users, GraduationCap, HelpCircle,
-  ChevronDown, X, MoreHorizontal, Compass, Link2
+  ChevronDown, X, Settings, Compass, Link2
 } from 'lucide-react';
+import { SystemSettingsModal } from '../../components/SystemSettingsModal';
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -12,6 +13,7 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) => {
   const location = useLocation();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({
     users: location.pathname.startsWith('/admin/users'),
@@ -206,7 +208,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
           {/* Footer */}
           <div className="p-4 border-t border-slate-100 flex-shrink-0">
-            <div className="flex items-center justify-between p-2 rounded-lg hover:bg-slate-50 transition-colors">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              title="Cài đặt hệ thống"
+              className="w-full flex items-center justify-between p-2 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+            >
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-medium text-xs flex items-center justify-center border border-slate-200">
                   AD
@@ -215,11 +222,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                   <div className="text-xs font-semibold text-slate-900">Quản trị viên</div>
                 </div>
               </div>
-              <MoreHorizontal className="w-4 h-4 text-slate-400 stroke-[1.5]" />
-            </div>
+              <Settings className="w-4 h-4 text-slate-400 hover:text-slate-700 stroke-[1.5]" />
+            </button>
           </div>
         </div>
       </aside>
+
+      <SystemSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </>
   );
 };
