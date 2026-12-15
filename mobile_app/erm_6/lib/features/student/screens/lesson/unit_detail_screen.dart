@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/realtime_service.dart';
 import '../../services/lesson_service.dart';
 import '../exam/unit_test_screen.dart';
@@ -191,15 +192,16 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
+    final colors = AppThemeColors.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colors.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: colors.border),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+            color: const Color(0xFF0F172A).withValues(alpha: colors.isDark ? 0.2 : 0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -216,7 +218,7 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: bgColor,
+                  color: colors.isDark ? accentColor.withValues(alpha: 0.16) : bgColor,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(icon, color: accentColor, size: 24),
@@ -228,19 +230,19 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w900,
-                        color: _textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: _textSecondary,
+                        color: colors.textSecondary,
                       ),
                     ),
                   ],
@@ -256,22 +258,23 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final isVol1 = widget.unitId <= 8;
     final hasUnitKnowledge = widget.unitNumber <= 12 && _lessons.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.card,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           widget.unitTitle,
-          style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: _textPrimary),
+          style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
         ),
         actions: [
           TextButton.icon(
@@ -334,9 +337,9 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
 
               if (hasUnitKnowledge) ...[
                 const SizedBox(height: 22),
-                const Text(
+                Text(
                   'Kiến thức',
-                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
                 ),
                 const SizedBox(height: 12),
                 _buildKnowledgeCard(
@@ -359,9 +362,9 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
               ],
 
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'Các bài học trong Unit',
-                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
               ),
               const SizedBox(height: 12),
               for (int i = 0; i < _lessons.length; i++) ...[
@@ -376,10 +379,18 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
                     return Container(
                       margin: const EdgeInsets.only(bottom: 12),
                       decoration: BoxDecoration(
-                        color: isCompleted ? const Color(0xFFF0FDF8) : Colors.white,
+                        color: isCompleted
+                            ? (colors.isDark
+                                ? const Color(0xFF064E3B).withValues(alpha: 0.35)
+                                : const Color(0xFFF0FDF8))
+                            : colors.card,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: isCompleted ? const Color(0xFF6EE7B7) : const Color(0xFFE2E8F0),
+                          color: isCompleted
+                              ? (colors.isDark
+                                  ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                                  : const Color(0xFF6EE7B7))
+                              : colors.border,
                         ),
                       ),
                       child: InkWell(
@@ -397,7 +408,7 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
                                       ? const Color(0xFF059669)
                                       : (isUnlocked
                                       ? _primaryBlue.withValues(alpha: 0.1)
-                                      : const Color(0xFFF1F5F9)),
+                                      : colors.subCard),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Center(
@@ -425,7 +436,7 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
                                       style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w900,
-                                        color: isUnlocked ? _textPrimary : _textSecondary,
+                                        color: isUnlocked ? colors.textPrimary : colors.textSecondary,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -438,7 +449,9 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: isCompleted ? const Color(0xFF059669) : _textSecondary,
+                                        color: isCompleted
+                                            ? (colors.isDark ? const Color(0xFF34D399) : const Color(0xFF059669))
+                                            : colors.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -459,9 +472,9 @@ class _UnitDetailScreenState extends State<UnitDetailScreen> {
               ],
               if (widget.milestoneCode != null || widget.unitNumber > 12) ...[
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'Bài kiểm tra định kỳ (Ngân hàng đề 50 câu)',
-                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
                 ),
                 const SizedBox(height: 10),
                 ElevatedButton.icon(

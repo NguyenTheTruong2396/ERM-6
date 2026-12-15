@@ -66,6 +66,10 @@ app.use('/api/submissions', submissionRoutes);
 import roadmapRoutes from './modules/roadmap/roadmap.route';
 app.use('/api/roadmap', roadmapRoutes);
 
+// system
+import systemRoutes from './modules/system/system.route';
+app.use('/api/system', systemRoutes);
+
 // Handle 404 Not Found for undefined routes
 app.use((req: Request, res: Response) => {
   res.status(404).json({

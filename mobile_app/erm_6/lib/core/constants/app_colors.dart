@@ -29,3 +29,51 @@ class AppColors {
   static const Color personalBadge = Color(0xFF7C3AED);
 }
 
+class AppThemeColors {
+  final bool isDark;
+  final Color background;
+  final Color card;
+  final Color subCard;
+  final Color border;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+
+  const AppThemeColors._({
+    required this.isDark,
+    required this.background,
+    required this.card,
+    required this.subCard,
+    required this.border,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+  });
+
+  static AppThemeColors of(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (isDark) {
+      return const AppThemeColors._(
+        isDark: true,
+        background: Color(0xFF0B1120),
+        card: Color(0xFF0F172A),
+        subCard: Color(0xFF1E293B),
+        border: Color(0xFF334155),
+        textPrimary: Color(0xFFF8FAFC),
+        textSecondary: Color(0xFF94A3B8),
+        textMuted: Color(0xFF64748B),
+      );
+    }
+    return const AppThemeColors._(
+      isDark: false,
+      background: Color(0xFFF8FAFC),
+      card: Colors.white,
+      subCard: Color(0xFFF1F5F9),
+      border: Color(0xFFE2E8F0),
+      textPrimary: Color(0xFF0F172A),
+      textSecondary: Color(0xFF64748B),
+      textMuted: Color(0xFF94A3B8),
+    );
+  }
+}
+

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/models/user_role.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
@@ -12,8 +13,9 @@ class RoleSelectionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -280,6 +282,7 @@ class _InteractiveRoleButtonState extends State<_InteractiveRoleButton> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return GestureDetector(
       onTapDown: (_) => setState(() => _isPressed = true),
       onTapUp: (_) => setState(() => _isPressed = false),
@@ -300,14 +303,16 @@ class _InteractiveRoleButtonState extends State<_InteractiveRoleButton> {
                 : null,
             color: widget.isGradient
                 ? null
-                : (_isPressed ? const Color(0xFFF0F6FF) : Colors.white),
+                : (_isPressed
+                    ? (colors.isDark ? colors.subCard : const Color(0xFFF0F6FF))
+                    : colors.card),
             borderRadius: BorderRadius.circular(18),
             border: widget.isGradient
                 ? null
                 : Border.all(
               color: _isPressed
                   ? widget.primaryColor
-                  : const Color(0xFFE2E8F0),
+                  : colors.border,
               width: 1.5,
             ),
             boxShadow: widget.isGradient

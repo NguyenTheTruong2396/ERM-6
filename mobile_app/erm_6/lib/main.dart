@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'features/auth/screens/role_selection_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   WidgetsBinding.instance.addObserver(_DeepLinkGuard());
   SystemChrome.setSystemUIOverlayStyle(
@@ -12,6 +13,7 @@ void main() {
       statusBarIconBrightness: Brightness.light,
     ),
   );
+  await ThemeController.init();
   runApp(const Erm6App());
 }
 
@@ -31,24 +33,31 @@ class Erm6App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'ERM-6 Smart Learning Platform',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme.copyWith(
-        snackBarTheme: SnackBarThemeData(
-          backgroundColor: const Color(0xFF1D54E8),
-          contentTextStyle: const TextStyle(
-            color: Colors.white,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w800,
-          ),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
+    final snackBarTheme = SnackBarThemeData(
+      backgroundColor: const Color(0xFF1D54E8),
+      contentTextStyle: const TextStyle(
+        color: Colors.white,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w800,
       ),
-      home: const RoleSelectionScreen(),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+      ),
+    );
+
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeController.themeModeNotifier,
+      builder: (context, themeMode, _) {
+        return MaterialApp(
+          title: 'ERM-6 Smart Learning Platform',
+          debugShowCheckedModeBanner: false,
+          themeMode: themeMode,
+          theme: AppTheme.lightTheme.copyWith(snackBarTheme: snackBarTheme),
+          darkTheme: AppTheme.darkTheme.copyWith(snackBarTheme: snackBarTheme),
+          home: const RoleSelectionScreen(),
+        );
+      },
     );
   }
 }

@@ -120,6 +120,9 @@ function inferDomainsFromRequest(method: string, originalUrl: string): string[] 
   if (url.startsWith('/api/roadmap')) {
     return ['roadmap', 'analytics'];
   }
+  if (url.startsWith('/api/system')) {
+    return ['system'];
+  }
   if (url.startsWith('/api/ai') || url.startsWith('/api/speech_ai')) {
     return ['roadmap', 'analytics'];
   }

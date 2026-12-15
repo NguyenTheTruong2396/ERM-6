@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import '../../../core/constants/api_endpoints.dart';
 import '../../../core/services/auth_service.dart';
 
 class StudentTestService {
   static const String _envUrl = String.fromEnvironment('TESTS_API_URL');
-  static const String _localBaseUrl = 'http://127.0.0.1:5000/api/tests';
-  static const String _emulatorBaseUrl = 'http://10.0.2.2:5000/api/tests';
+  static const String _localBaseUrl = '${ApiEndpoints.localHost}${ApiEndpoints.tests}';
+  static const String _emulatorBaseUrl = '${ApiEndpoints.emulatorHost}${ApiEndpoints.tests}';
 
   static String? _activeBaseUrl;
 

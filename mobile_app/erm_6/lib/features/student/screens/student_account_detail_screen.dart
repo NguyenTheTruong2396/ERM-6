@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/user_service.dart';
 
@@ -380,6 +381,7 @@ class _StudentAccountDetailScreenState extends State<StudentAccountDetailScreen>
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final user = AuthService.currentUser;
     final userId = user?['id']?.toString() ?? '0000';
     final studentCode = 'HS2026-${userId.padLeft(4, '0')}';
@@ -394,18 +396,18 @@ class _StudentAccountDetailScreenState extends State<StudentAccountDetailScreen>
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: colors.background,
         appBar: AppBar(
-          backgroundColor: Colors.white,
+          backgroundColor: colors.card,
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+            icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
             onPressed: () => Navigator.pop(context, _currentAvatarUrl),
           ),
-          title: const Text(
+          title: Text(
             'Thông tin & Tài khoản',
-            style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: _textPrimary),
+            style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
           ),
         ),
         body: SingleChildScrollView(
@@ -417,9 +419,9 @@ class _StudentAccountDetailScreenState extends State<StudentAccountDetailScreen>
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: colors.card,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: colors.border),
                 ),
                 child: Column(
                   children: [
@@ -509,9 +511,9 @@ class _StudentAccountDetailScreenState extends State<StudentAccountDetailScreen>
               const SizedBox(height: 18),
 
               // 2. Khu vực Thông tin cá nhân
-              const Text(
+              Text(
                 'Thông tin cá nhân',
-                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
               ),
               const SizedBox(height: 10),
 
@@ -519,28 +521,28 @@ class _StudentAccountDetailScreenState extends State<StudentAccountDetailScreen>
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: colors.card,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: colors.border),
                   ),
                   child: Column(
                     children: [
                       _buildInfoRow(Icons.badge_rounded, 'Mã học sinh', studentCode),
-                      const Divider(height: 20, color: Color(0xFFE2E8F0)),
+                      Divider(height: 20, color: colors.border),
                       _buildInfoRow(Icons.person_rounded, 'Họ và tên', widget.studentName),
-                      const Divider(height: 20, color: Color(0xFFE2E8F0)),
+                      Divider(height: 20, color: colors.border),
                       _buildInfoRow(
                         Icons.email_rounded,
                         'Gmail',
                         _currentEmail.isNotEmpty ? _currentEmail : 'Chưa cập nhật',
                       ),
-                      const Divider(height: 20, color: Color(0xFFE2E8F0)),
+                      Divider(height: 20, color: colors.border),
                       _buildInfoRow(
                         Icons.class_rounded,
                         'Lớp',
                         classId != null ? 'Lớp ID: $classId' : 'Chưa xếp lớp',
                       ),
-                      const Divider(height: 20, color: Color(0xFFE2E8F0)),
+                      Divider(height: 20, color: colors.border),
                       _buildInfoRow(Icons.phone_rounded, 'SĐT phụ huynh', parentPhone),
                       const SizedBox(height: 14),
                       Container(
@@ -576,9 +578,9 @@ class _StudentAccountDetailScreenState extends State<StudentAccountDetailScreen>
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: colors.card,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: colors.border),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -677,17 +679,17 @@ class _StudentAccountDetailScreenState extends State<StudentAccountDetailScreen>
               const SizedBox(height: 20),
 
               // 3. Khu vực đổi mật khẩu
-              const Text(
+              Text(
                 'Đổi mật khẩu',
-                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: _textPrimary),
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: colors.textPrimary),
               ),
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: colors.card,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: colors.border),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -744,24 +746,25 @@ class _StudentAccountDetailScreenState extends State<StudentAccountDetailScreen>
     required IconData icon,
     TextInputType? keyboardType,
   }) {
+    final colors = AppThemeColors.of(context);
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
-      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textPrimary),
+      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.textPrimary),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(fontSize: 13, color: _textSecondary),
+        labelStyle: TextStyle(fontSize: 13, color: colors.textSecondary),
         prefixIcon: Icon(icon, size: 20, color: _primaryBlue),
         filled: true,
-        fillColor: const Color(0xFFF8FAFC),
+        fillColor: colors.subCard,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: colors.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: colors.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -772,6 +775,7 @@ class _StudentAccountDetailScreenState extends State<StudentAccountDetailScreen>
   }
 
   Widget _buildInfoRow(IconData icon, String label, String value) {
+    final colors = AppThemeColors.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -781,14 +785,14 @@ class _StudentAccountDetailScreenState extends State<StudentAccountDetailScreen>
           width: 112,
           child: Text(
             label,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _textSecondary),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: colors.textSecondary),
           ),
         ),
         Expanded(
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _textPrimary),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: colors.textPrimary),
           ),
         ),
       ],
@@ -801,23 +805,24 @@ class _StudentAccountDetailScreenState extends State<StudentAccountDetailScreen>
     required bool obscure,
     required VoidCallback onToggle,
   }) {
+    final colors = AppThemeColors.of(context);
     return TextField(
       controller: controller,
       obscureText: obscure,
-      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textPrimary),
+      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.textPrimary),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(fontSize: 13, color: _textSecondary),
+        labelStyle: TextStyle(fontSize: 13, color: colors.textSecondary),
         filled: true,
-        fillColor: const Color(0xFFF8FAFC),
+        fillColor: colors.subCard,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: colors.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: colors.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),

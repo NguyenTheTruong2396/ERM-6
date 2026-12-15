@@ -4,6 +4,7 @@ import '../../../core/services/family_service.dart';
 import '../../../core/services/realtime_service.dart';
 import '../../../core/services/user_service.dart';
 import '../../../core/utils/logout_helper.dart';
+import '../../../core/widgets/theme_toggle_card.dart';
 import '../services/analytics_service.dart';
 import '../services/class_service.dart';
 import '../services/lesson_service.dart';
@@ -223,6 +224,13 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final subCardColor = isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
+    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textPrimary = isDark ? const Color(0xFFF8FAFC) : _textPrimary;
+    final textSecondary = isDark ? const Color(0xFF94A3B8) : _textSecondary;
+
     return RefreshIndicator(
       onRefresh: _refreshAllData,
       child: SingleChildScrollView(
@@ -234,9 +242,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: cardColor,
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: borderColor),
               ),
               child: Column(
                 children: [
@@ -265,10 +273,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                   const SizedBox(height: 12),
                   Text(
                     _fullName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
-                      color: _textPrimary,
+                      color: textPrimary,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -319,23 +327,23 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
+                      color: subCardColor,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: borderColor),
                     ),
                     child: Column(
                       children: [
                         _buildBasicInfoRow(Icons.badge_outlined, 'Mã học sinh', _studentCode),
-                        const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                        Divider(height: 16, color: borderColor),
                         _buildBasicInfoRow(
                           Icons.email_outlined,
                           'Gmail',
                           _email.isNotEmpty ? _email : 'Chưa cập nhật',
                         ),
                         if (_isSchool) ...[
-                          const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                          Divider(height: 16, color: borderColor),
                           _buildBasicInfoRow(Icons.class_outlined, 'Lớp', _className),
-                          const Divider(height: 16, color: Color(0xFFE2E8F0)),
+                          Divider(height: 16, color: borderColor),
                           _buildBasicInfoRow(Icons.phone_outlined, 'SĐT phụ huynh', _parentPhone),
                         ],
                       ],
@@ -494,6 +502,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 MaterialPageRoute(builder: (_) => const KnowledgeAnalyticsScreen()),
               ),
             ),
+            const SizedBox(height: 10),
+            const ThemeToggleCard(),
             const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: () => confirmAndLogout(context),
@@ -507,9 +517,11 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 ),
               ),
               style: OutlinedButton.styleFrom(
-                backgroundColor: Colors.white,
+                backgroundColor: cardColor,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                side: const BorderSide(color: Color(0xFFFECACA)),
+                side: BorderSide(
+                  color: isDark ? const Color(0xFF7F1D1D) : const Color(0xFFFECACA),
+                ),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
             ),
@@ -520,25 +532,29 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   }
 
   Widget _buildBasicInfoRow(IconData icon, String label, String value) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary = isDark ? const Color(0xFFF8FAFC) : _textPrimary;
+    final textSecondary = isDark ? const Color(0xFF94A3B8) : _textSecondary;
+
     return Row(
       children: [
         Icon(icon, size: 17, color: _primaryBlue),
         const SizedBox(width: 8),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
-            color: _textSecondary,
+            color: textSecondary,
           ),
         ),
         const Spacer(),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w800,
-            color: _textPrimary,
+            color: textPrimary,
           ),
         ),
       ],
@@ -552,15 +568,21 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textPrimary = isDark ? const Color(0xFFF8FAFC) : _textPrimary;
+    final textSecondary = isDark ? const Color(0xFF94A3B8) : _textSecondary;
+
     return InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardColor,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: borderColor),
         ),
         child: Row(
           children: [
@@ -580,17 +602,17 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _textPrimary),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: textPrimary),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(fontSize: 12, color: _textSecondary),
+                    style: TextStyle(fontSize: 12, color: textSecondary),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: _textSecondary),
+            Icon(Icons.chevron_right_rounded, color: textSecondary),
           ],
         ),
       ),
@@ -598,12 +620,18 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   }
 
   Widget _buildStatCard(String label, String value, IconData icon, Color color) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final textPrimary = isDark ? const Color(0xFFF8FAFC) : _textPrimary;
+    final textSecondary = isDark ? const Color(0xFF94A3B8) : _textSecondary;
+
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardColor,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -612,12 +640,12 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           const SizedBox(height: 8),
           Text(
             value,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _textPrimary),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: textPrimary),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _textSecondary),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textSecondary),
           ),
         ],
       ),

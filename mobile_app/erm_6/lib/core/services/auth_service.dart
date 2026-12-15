@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import '../constants/api_endpoints.dart';
 import 'realtime_service.dart';
 
 typedef JsonMap = Map<String, dynamic>;
@@ -13,8 +14,8 @@ class AuthService {
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String baseUrl = _envBaseUrl != ''
       ? _envBaseUrl
-      : 'http://127.0.0.1:5000/api/auth';
-  static const String _emulatorBaseUrl = 'http://10.0.2.2:5000/api/auth';
+      : '${ApiEndpoints.localHost}${ApiEndpoints.auth}';
+  static const String _emulatorBaseUrl = '${ApiEndpoints.emulatorHost}${ApiEndpoints.auth}';
   static String? _cachedGoogleClientId;
 
   static const MethodChannel _browserChannel = MethodChannel('erm6/browser');

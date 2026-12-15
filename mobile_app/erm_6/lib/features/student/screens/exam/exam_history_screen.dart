@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/realtime_service.dart';
 import '../../services/submission_service.dart';
 import 'test_result_screen.dart';
@@ -115,19 +116,20 @@ class _ExamHistoryScreenState extends State<ExamHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.card,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
+        title: Text(
           'Lịch sử bài kiểm tra',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: _textPrimary),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: colors.textPrimary),
         ),
       ),
       body: RefreshIndicator(
@@ -139,26 +141,26 @@ class _ExamHistoryScreenState extends State<ExamHistoryScreen> {
                     padding: const EdgeInsets.all(24),
                     children: [
                       const SizedBox(height: 60),
-                      const Icon(Icons.error_outline_rounded, size: 48, color: _textSecondary),
+                      Icon(Icons.error_outline_rounded, size: 48, color: colors.textSecondary),
                       const SizedBox(height: 12),
                       Text(
                         _errorMessage!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _textPrimary),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.textPrimary),
                       ),
                     ],
                   )
                 : _items.isEmpty
                     ? ListView(
                         padding: const EdgeInsets.all(24),
-                        children: const [
-                          SizedBox(height: 60),
-                          Icon(Icons.assignment_outlined, size: 52, color: _textSecondary),
-                          SizedBox(height: 12),
+                        children: [
+                          const SizedBox(height: 60),
+                          Icon(Icons.assignment_outlined, size: 52, color: colors.textSecondary),
+                          const SizedBox(height: 12),
                           Text(
                             'Em chưa có bài kiểm tra nào đã nộp.\nHãy hoàn thành các Unit để mở khóa bài kiểm tra nhé!',
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 14, color: _textSecondary, height: 1.5),
+                            style: TextStyle(fontSize: 14, color: colors.textSecondary, height: 1.5),
                           ),
                         ],
                       )
@@ -183,9 +185,9 @@ class _ExamHistoryScreenState extends State<ExamHistoryScreen> {
                             child: Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: colors.card,
                                 borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                border: Border.all(color: colors.border),
                               ),
                               child: Row(
                                 children: [
@@ -193,7 +195,13 @@ class _ExamHistoryScreenState extends State<ExamHistoryScreen> {
                                     width: 54,
                                     height: 54,
                                     decoration: BoxDecoration(
-                                      color: isPassed ? const Color(0xFFECFDF5) : const Color(0xFFFFF1F2),
+                                      color: isPassed
+                                          ? (colors.isDark
+                                              ? const Color(0xFF064E3B).withValues(alpha: 0.45)
+                                              : const Color(0xFFECFDF5))
+                                          : (colors.isDark
+                                              ? const Color(0xFF7F1D1D).withValues(alpha: 0.4)
+                                              : const Color(0xFFFFF1F2)),
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: Center(
@@ -216,21 +224,21 @@ class _ExamHistoryScreenState extends State<ExamHistoryScreen> {
                                           title,
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w800,
-                                            color: _textPrimary,
+                                            color: colors.textPrimary,
                                           ),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
                                           'Đúng $totalCorrect/$total câu • ${timeSpent ~/ 60}p ${timeSpent % 60}s',
-                                          style: const TextStyle(fontSize: 12, color: _textSecondary),
+                                          style: TextStyle(fontSize: 12, color: colors.textSecondary),
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
                                           _formatDate(item['submittedAt']),
-                                          style: const TextStyle(fontSize: 11.5, color: _textSecondary),
+                                          style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
                                         ),
                                       ],
                                     ),

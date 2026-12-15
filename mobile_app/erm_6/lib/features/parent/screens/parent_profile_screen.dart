@@ -1,10 +1,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/realtime_service.dart';
 import '../../../core/services/user_service.dart';
 import '../../../core/utils/logout_helper.dart';
+import '../../../core/widgets/theme_toggle_card.dart';
 import '../widgets/child_selector_sheet.dart';
 import 'parent_edit_profile_screen.dart';
 
@@ -211,9 +213,9 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppThemeColors.of(context).card,
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppThemeColors.of(context).border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -282,18 +284,18 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
                           children: [
                             Text(
                               _fullName,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w900,
-                                color: _textPrimary,
+                                color: AppThemeColors.of(context).textPrimary,
                               ),
                             ),
                             const SizedBox(height: 3),
                             Text(
                               _phoneNumber.isNotEmpty ? 'Phụ huynh • $_phoneNumber' : 'Tài khoản Phụ huynh',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
-                                color: _textSecondary,
+                                color: AppThemeColors.of(context).textSecondary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -355,11 +357,15 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
               children: [
                 Text(
                   'Học sinh liên kết (${widget.childrenList.length})',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _textPrimary),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: AppThemeColors.of(context).textPrimary,
+                  ),
                 ),
-                const Text(
+                Text(
                   'Chạm để chuyển',
-                  style: TextStyle(fontSize: 12, color: _textSecondary),
+                  style: TextStyle(fontSize: 12, color: AppThemeColors.of(context).textSecondary),
                 ),
               ],
             ),
@@ -375,10 +381,14 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(15),
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFFF0F7FF) : Colors.white,
+                        color: isSelected
+                            ? (AppThemeColors.of(context).isDark
+                                ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                                : const Color(0xFFF0F7FF))
+                            : AppThemeColors.of(context).card,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: isSelected ? _primaryBlue : const Color(0xFFE2E8F0),
+                          color: isSelected ? _primaryBlue : AppThemeColors.of(context).border,
                           width: isSelected ? 1.5 : 1,
                         ),
                       ),
@@ -404,16 +414,19 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
                               children: [
                                 Text(
                                   child.name,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
-                                    color: _textPrimary,
+                                    color: AppThemeColors.of(context).textPrimary,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   child.className,
-                                  style: const TextStyle(fontSize: 12, color: _textSecondary),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppThemeColors.of(context).textSecondary,
+                                  ),
                                 ),
                               ],
                             ),
@@ -440,6 +453,8 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
                 },
               ),
             ],
+            const SizedBox(height: 12),
+            const ThemeToggleCard(),
             const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: () => confirmAndLogout(context),
@@ -467,20 +482,21 @@ class _ParentProfileScreenState extends State<ParentProfileScreen> {
     required String label,
     required String value,
   }) {
+    final colors = AppThemeColors.of(context);
     return Row(
       children: [
-        Icon(icon, size: 18, color: _textSecondary),
+        Icon(icon, size: 18, color: colors.textSecondary),
         const SizedBox(width: 10),
         Text(
           '$label:',
-          style: const TextStyle(fontSize: 13, color: _textSecondary),
+          style: TextStyle(fontSize: 13, color: colors.textSecondary),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             value,
             textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _textPrimary),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: colors.textPrimary),
           ),
         ),
       ],

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/models/user_role.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/widgets/app_toast.dart';
@@ -234,17 +235,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final isParent = widget.initialRole == UserRole.parent;
     final isPersonal = widget.initialRole == UserRole.studentPersonal;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -303,12 +305,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Đăng nhập',
                         style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w900,
-                          color: _textPrimary,
+                          color: colors.textPrimary,
                           letterSpacing: -0.5,
                         ),
                       ),
@@ -376,7 +378,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 22),
                   Row(
                     children: [
-                      const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+                      Expanded(child: Divider(color: colors.border)),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
@@ -384,12 +386,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            color: Colors.grey.shade400,
+                            color: colors.textMuted,
                             letterSpacing: 0.8,
                           ),
                         ),
                       ),
-                      const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+                      Expanded(child: Divider(color: colors.border)),
                     ],
                   ),
                   const SizedBox(height: 20),
@@ -397,24 +399,25 @@ class _LoginScreenState extends State<LoginScreen> {
                   OutlinedButton(
                     onPressed: _isLoading ? null : _handleGoogleLogin,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: _textPrimary,
-                      side: const BorderSide(color: Color(0xFFE2E8F0), width: 1.5),
+                      foregroundColor: colors.textPrimary,
+                      backgroundColor: colors.card,
+                      side: BorderSide(color: colors.border, width: 1.5),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        _GoogleLogo(size: 20),
-                        SizedBox(width: 10),
+                        const _GoogleLogo(size: 20),
+                        const SizedBox(width: 10),
                         Text(
                           'ĐĂNG NHẬP BẰNG GOOGLE',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
-                            color: _textPrimary,
+                            color: colors.textPrimary,
                             letterSpacing: 0.3,
                           ),
                         ),
@@ -426,9 +429,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
+                      Text(
                         'Bạn chưa có tài khoản? ',
-                        style: TextStyle(fontSize: 13, color: _textSecondary),
+                        style: TextStyle(fontSize: 13, color: colors.textSecondary),
                       ),
                       GestureDetector(
                         onTap: () {
@@ -458,12 +461,13 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildGmailPasswordForm() {
+    final colors = AppThemeColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'Gmail',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
         ),
         const SizedBox(height: 8),
         TextFormField(
@@ -481,9 +485,9 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         const SizedBox(height: 16),
 
-        const Text(
+        Text(
           'Mật khẩu',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
         ),
         const SizedBox(height: 8),
         TextFormField(
@@ -532,12 +536,13 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildParentOtpForm() {
+    final colors = AppThemeColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'Số điện thoại',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
         ),
         const SizedBox(height: 8),
         TextFormField(
@@ -574,9 +579,9 @@ class _LoginScreenState extends State<LoginScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Mã xác thực OTP (6 số)',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
               ),
               GestureDetector(
                 onTap: _resendSeconds == 0 ? _handleSendOtp : null,
@@ -597,11 +602,11 @@ class _LoginScreenState extends State<LoginScreen> {
             keyboardType: TextInputType.number,
             maxLength: 6,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w900,
               letterSpacing: 8,
-              color: _textPrimary,
+              color: colors.textPrimary,
             ),
             decoration: _inputDecoration(
               hint: '••••••',
@@ -618,21 +623,22 @@ class _LoginScreenState extends State<LoginScreen> {
     required IconData icon,
     Widget? suffixIcon,
   }) {
+    final colors = AppThemeColors.of(context);
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8), letterSpacing: 0),
-      prefixIcon: Icon(icon, color: const Color(0xFF94A3B8), size: 20),
+      hintStyle: TextStyle(fontSize: 13, color: colors.textMuted, letterSpacing: 0),
+      prefixIcon: Icon(icon, color: colors.textMuted, size: 20),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: colors.card,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: colors.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: colors.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),

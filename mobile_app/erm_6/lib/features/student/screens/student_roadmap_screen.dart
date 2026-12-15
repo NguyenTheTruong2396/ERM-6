@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/services/realtime_service.dart';
 import '../services/lesson_service.dart';
 import '../services/roadmap_service.dart';
@@ -376,6 +377,7 @@ class _StudentRoadmapScreenState extends State<StudentRoadmapScreen> {
       },
     ];
 
+    final colors = AppThemeColors.of(context);
     final totalAi = (_summary?['totalItems'] as num?)?.toInt() ?? _aiRoadmaps.length;
     final inProgressAi = (_summary?['inProgressCount'] as num?)?.toInt() ??
         _aiRoadmaps.where((r) => r['status'] != 'COMPLETED').length;
@@ -458,12 +460,14 @@ class _StudentRoadmapScreenState extends State<StudentRoadmapScreen> {
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: isDone ? const Color(0xFFF0FDF8) : Colors.white,
+                          color: isDone
+                              ? (colors.isDark ? const Color(0xFF064E3B).withValues(alpha: 0.35) : const Color(0xFFF0FDF8))
+                              : colors.card,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
                             color: isDone
-                                ? const Color(0xFF6EE7B7)
-                                : (priority == 1 ? const Color(0xFFFCA5A5) : const Color(0xFFE2E8F0)),
+                                ? (colors.isDark ? const Color(0xFF10B981).withValues(alpha: 0.5) : const Color(0xFF6EE7B7))
+                                : (priority == 1 ? const Color(0xFFFCA5A5) : colors.border),
                           ),
                         ),
                         child: Row(
@@ -496,21 +500,21 @@ class _StudentRoadmapScreenState extends State<StudentRoadmapScreen> {
                                     item['kcName']?.toString() ?? 'Kiến thức cần ôn',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w900,
-                                      color: _textPrimary,
+                                      color: colors.textPrimary,
                                     ),
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
                                     '${item['kcCategory'] ?? ''} • Thành thạo ${mastery.toStringAsFixed(0)}% • ${playlist.length} chặng',
-                                    style: const TextStyle(fontSize: 12, color: _textSecondary),
+                                    style: TextStyle(fontSize: 12, color: colors.textSecondary),
                                   ),
                                 ],
                               ),
                             ),
-                            const Icon(Icons.chevron_right_rounded, color: _textSecondary),
+                            Icon(Icons.chevron_right_rounded, color: colors.textSecondary),
                           ],
                         ),
                       ),
@@ -521,9 +525,9 @@ class _StudentRoadmapScreenState extends State<StudentRoadmapScreen> {
             ],
 
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Lộ trình 12 Unit SGK & Cột mốc Review',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _textPrimary),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: colors.textPrimary),
             ),
             const SizedBox(height: 8),
 
@@ -547,22 +551,22 @@ class _StudentRoadmapScreenState extends State<StudentRoadmapScreen> {
                         item['milestoneKey'].toString(),
                       );
 
-                  Color circleBg = Colors.white;
-                  Color circleBorder = const Color(0xFFCBD5E1);
-                  Color circleText = _textSecondary;
+                  Color circleBg = colors.card;
+                  Color circleBorder = colors.border;
+                  Color circleText = colors.textSecondary;
 
                   if (isDone) {
-                    circleBg = const Color(0xFFECFDF5);
+                    circleBg = colors.isDark ? const Color(0xFF064E3B).withValues(alpha: 0.5) : const Color(0xFFECFDF5);
                     circleBorder = _completedGreen;
-                    circleText = _completedGreen;
+                    circleText = colors.isDark ? const Color(0xFF34D399) : _completedGreen;
                   } else if (isCurrent) {
-                    circleBg = const Color(0xFFEFF6FF);
+                    circleBg = colors.isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.5) : const Color(0xFFEFF6FF);
                     circleBorder = _primaryBlue;
-                    circleText = _primaryBlue;
+                    circleText = colors.isDark ? const Color(0xFF60A5FA) : _primaryBlue;
                   } else if (isMilestone && !isClickableMilestone) {
-                    circleBg = const Color(0xFFF1F5F9);
-                    circleBorder = const Color(0xFFCBD5E1);
-                    circleText = const Color(0xFF94A3B8);
+                    circleBg = colors.subCard;
+                    circleBorder = colors.border;
+                    circleText = colors.textMuted;
                   }
 
                   return IntrinsicHeight(
@@ -640,12 +644,12 @@ class _StudentRoadmapScreenState extends State<StudentRoadmapScreen> {
                                       : null,
                                   color: isClickableMilestone
                                       ? null
-                                      : (isMilestone ? const Color(0xFFF8FAFC) : Colors.white),
+                                      : (isMilestone ? colors.subCard : colors.card),
                                   borderRadius: BorderRadius.circular(18),
                                   border: isClickableMilestone
                                       ? null
                                       : Border.all(
-                                          color: isCurrent ? _primaryBlue : const Color(0xFFE2E8F0),
+                                          color: isCurrent ? _primaryBlue : colors.border,
                                           width: isCurrent ? 1.4 : 1.0,
                                         ),
                                 ),
@@ -664,7 +668,7 @@ class _StudentRoadmapScreenState extends State<StudentRoadmapScreen> {
                                               fontWeight: FontWeight.w900,
                                               color: isClickableMilestone
                                                   ? Colors.white
-                                                  : (isMilestone ? _textSecondary : _textPrimary),
+                                                  : (isMilestone ? colors.textSecondary : colors.textPrimary),
                                             ),
                                           ),
                                           if (isMilestone && !isClickableMilestone) ...[

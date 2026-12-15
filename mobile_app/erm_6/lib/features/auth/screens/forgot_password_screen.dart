@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -137,14 +138,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
           onPressed: () {
             if (_currentStep > 1) {
               setState(() => _currentStep--);
@@ -174,19 +176,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
               Text(
                 _stepTitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.w900,
-                  color: _textPrimary,
+                  color: colors.textPrimary,
                   letterSpacing: -0.5,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 _stepSubtitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
-                  color: _textSecondary,
+                  color: colors.textSecondary,
                   height: 1.45,
                 ),
               ),
@@ -194,9 +196,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
               // Nội dung từng bước
               if (_currentStep == 1) ...[
-                const Text(
+                Text(
                   'Gmail',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
@@ -211,9 +213,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'Mã OTP (6 số)',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
                     ),
                     GestureDetector(
                       onTap: _resendSeconds == 0 ? _handleSendOtp : null,
@@ -222,7 +224,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: _resendSeconds > 0 ? _textSecondary : _primaryBlue,
+                          color: _resendSeconds > 0 ? colors.textSecondary : _primaryBlue,
                         ),
                       ),
                     ),
@@ -234,11 +236,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   keyboardType: TextInputType.number,
                   maxLength: 6,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 8,
-                    color: _textPrimary,
+                    color: colors.textPrimary,
                   ),
                   decoration: _inputDecoration(
                     hint: '••••••',
@@ -246,9 +248,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ).copyWith(counterText: ''),
                 ),
               ] else ...[
-                const Text(
+                Text(
                   'Mật khẩu mới',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
@@ -268,9 +270,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Xác nhận mật khẩu mới',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
@@ -346,7 +348,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       child: Container(
         height: 4,
         decoration: BoxDecoration(
-          color: isActive ? _primaryBlue : const Color(0xFFE2E8F0),
+          color: isActive ? _primaryBlue : AppThemeColors.of(context).border,
           borderRadius: BorderRadius.circular(4),
         ),
       ),
@@ -358,21 +360,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     required IconData icon,
     Widget? suffixIcon,
   }) {
+    final colors = AppThemeColors.of(context);
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8), letterSpacing: 0),
-      prefixIcon: Icon(icon, color: const Color(0xFF94A3B8), size: 20),
+      hintStyle: TextStyle(fontSize: 13, color: colors.textMuted, letterSpacing: 0),
+      prefixIcon: Icon(icon, color: colors.textMuted, size: 20),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: colors.card,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: colors.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: colors.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),

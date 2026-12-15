@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../core/constants/app_colors.dart';
 import '../../../core/models/user_role.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/widgets/app_toast.dart';
@@ -155,14 +156,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: colors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -224,10 +226,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       const SizedBox(height: 12),
                       Text(
                         _otpSent ? 'Xác thực OTP' : 'Đăng ký',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w900,
-                          color: _textPrimary,
+                          color: colors.textPrimary,
                           letterSpacing: -0.5,
                         ),
                       ),
@@ -237,9 +239,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 24),
 
                 // 1. Họ và tên
-                const Text(
+                Text(
                   'Họ và tên',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
@@ -259,9 +261,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'Gmail',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
                     ),
                     if (_otpSent)
                       GestureDetector(
@@ -302,9 +304,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 // Ẩn bớt ô mật khẩu khi đã sang bước nhập OTP cho gọn màn hình
                 if (!_otpSent) ...[
-                  const Text(
+                  Text(
                     'Mật khẩu',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
                   ),
                   const SizedBox(height: 8),
                   TextFormField(
@@ -327,9 +329,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  const Text(
+                  Text(
                     'Xác nhận mật khẩu',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.textPrimary),
                   ),
                   const SizedBox(height: 8),
                   TextFormField(
@@ -371,10 +373,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Tôi đồng ý với Điều khoản dịch vụ và Chính sách bảo mật của ERM-6',
-                          style: TextStyle(fontSize: 12, color: _textSecondary, height: 1.35),
+                          style: TextStyle(fontSize: 12, color: colors.textSecondary, height: 1.35),
                         ),
                       ),
                     ],
@@ -502,9 +504,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
+                    Text(
                       'Đã có tài khoản? ',
-                      style: TextStyle(fontSize: 13, color: _textSecondary),
+                      style: TextStyle(fontSize: 13, color: colors.textSecondary),
                     ),
                     GestureDetector(
                       onTap: () {
@@ -542,21 +544,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
     required IconData icon,
     Widget? suffixIcon,
   }) {
+    final colors = AppThemeColors.of(context);
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8), letterSpacing: 0),
-      prefixIcon: Icon(icon, color: const Color(0xFF94A3B8), size: 20),
+      hintStyle: TextStyle(fontSize: 13, color: colors.textMuted, letterSpacing: 0),
+      prefixIcon: Icon(icon, color: colors.textMuted, size: 20),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: colors.card,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: colors.border),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        borderSide: BorderSide(color: colors.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
