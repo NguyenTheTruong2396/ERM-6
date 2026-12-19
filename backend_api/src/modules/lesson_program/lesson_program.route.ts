@@ -25,4 +25,7 @@ router.post('/lessons/:lessonId/progress', LessonProgramController.updateProgres
 // 5. Chấm bài viết Writing bằng Qwen AI
 router.post('/lessons/:lessonId/writing-check', LessonProgramController.writingCheck);
 
+// 6. Gợi ý kiến thức & cách làm bài tập (AI + Fallback DB)
+router.post('/lessons/:lessonId/hint', LessonProgramController.getActivityHint);
+
 export default router;

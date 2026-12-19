@@ -84,3 +84,19 @@ export interface WeakKnowledgeInput {
   masteryScore: number;
   wrongExamples: string[];
 }
+
+export interface ExerciseHintInputDto {
+  lessonTitle: string;
+  activityNumber?: number;
+  activityType?: string;
+  instruction: string;
+  sampleQuestion?: string;
+  grammarContext: string[];
+  vocabContext: string[];
+}
+
+export interface ExerciseHintResultDto {
+  knowledgeTip: string;
+  howToDoSteps: string[];
+  keywords: string[];
+}

@@ -94,3 +94,19 @@ export interface ProgressResponseDto {
   isCompleted: boolean;
   lastAccessedAt: Date;
 }
+
+export interface LessonHintRequestDto {
+  activityNumber?: number;
+  activityType?: string;
+  instruction?: string;
+  questionText?: string;
+}
+
+export interface LessonHintResponseDto {
+  source: 'ai' | 'rule';
+  knowledgeTip: string;
+  howToDoSteps: string[];
+  keywords: string[];
+  relatedGrammar: { title: string; formula: string; signals: string | null }[];
+  relatedVocab: { word: string; meaning: string }[];
+}
