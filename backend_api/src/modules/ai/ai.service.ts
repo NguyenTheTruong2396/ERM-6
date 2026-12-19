@@ -8,6 +8,8 @@ import {
   WritingCheckResultDto,
   OllamaChatResponseDto,
   WeakKnowledgeInput,
+  ExerciseHintInputDto,
+  ExerciseHintResultDto,
 } from './ai.dto';
 
 function safeParseRoadmapJson(rawText: string): Record<string, unknown> {
@@ -298,5 +300,79 @@ Trả về JSON object có key là chuỗi kcId và value là mảng các bướ
 const data = (await response.json()) as { response?: string };
 return JSON.parse(data.response || '{}');
 }
+
+  static async generateExerciseHint(input: ExerciseHintInputDto): Promise<ExerciseHintResultDto> {
+    const systemPrompt = `Bạn là gia sư tiếng Anh lớp 6 (sách Global Success).
+Nhiệm vụ: Gợi ý kiến thức trọng tâm và cách làm từng bước bằng tiếng Việt thật ngắn gọn, dễ hiểu.
+QUY TẮC BẮT BUỘC:
+1. KHÔNG ĐƯỢC tiết lộ đáp án đúng trực tiếp.
+2. Chỉ trả về đúng định dạng JSON, không thêm văn bản bên ngoài.`;
+
+    const userPrompt = `Bài học: ${input.lessonTitle}
+Bài số: ${input.activityNumber ?? 'N/A'} | Dạng bài: ${input.activityType || 'general'}
+Yêu cầu đề bài: ${input.instruction}
+${input.sampleQuestion ? `Nội dung câu mẫu: ${input.sampleQuestion}` : ''}
+Ngữ pháp liên quan: ${input.grammarContext.length > 0 ? input.grammarContext.join(' | ') : 'Không có'}
+Từ vựng liên quan: ${input.vocabContext.length > 0 ? input.vocabContext.join(', ') : 'Không có'}
+
+Trả về JSON:
+{
+  "knowledgeTip": "1-2 câu tóm tắt kiến thức hoặc công thức cần nhớ để làm bài này",
+  "howToDoSteps": ["Bước 1...", "Bước 2...", "Mẹo kiểm tra lại..."],
+  "keywords": ["từ khóa hoặc dấu hiệu nhận biết (tối đa 4)"]
+}`;
+
+    const controller = new AbortController();
+    const hintTimeoutMs = Math.min(this.TIMEOUT_MS, 10000);
+    const timeout = setTimeout(() => controller.abort(), hintTimeoutMs);
+
+    try {
+      const response = await fetch(this.OLLAMA_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: this.MODEL_NAME,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          format: 'json',
+          think: false,
+          stream: false,
+          options: {
+            temperature: 0.2,
+            num_ctx: 1024,
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Ollama API error: ${response.status}`);
+      }
+
+      const data = (await response.json()) as OllamaChatResponseDto;
+      const parsed = safeParseRoadmapJson(data.message?.content || '{}');
+      const knowledgeTip = typeof parsed.knowledgeTip === 'string' ? parsed.knowledgeTip.trim() : '';
+      const howToDoSteps = Array.isArray(parsed.howToDoSteps)
+        ? parsed.howToDoSteps.map((s) => String(s).trim()).filter(Boolean).slice(0, 4)
+        : [];
+      const keywords = Array.isArray(parsed.keywords)
+        ? parsed.keywords.map((s) => String(s).trim()).filter(Boolean).slice(0, 5)
+        : [];
+
+      if (!knowledgeTip && howToDoSteps.length === 0) {
+        throw new Error('EMPTY_AI_HINT');
+      }
+
+      return {
+        knowledgeTip,
+        howToDoSteps,
+        keywords,
+      };
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
 
 }

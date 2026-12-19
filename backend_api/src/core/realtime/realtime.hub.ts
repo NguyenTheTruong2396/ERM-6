@@ -111,7 +111,7 @@ function inferDomainsFromRequest(method: string, originalUrl: string): string[] 
     return ['questions', 'tests'];
   }
   if (url.startsWith('/api/lesson_program') || url.startsWith('/api/lesson-program')) {
-    if (url.includes('/writing-check')) return [];
+    if (url.includes('/writing-check') || url.includes('/hint')) return [];
     return ['lessons', 'analytics', 'roadmap'];
   }
   if (url.startsWith('/api/tests') || url.startsWith('/api/submissions')) {

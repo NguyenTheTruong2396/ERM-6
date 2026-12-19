@@ -155,4 +155,33 @@ export const LessonProgramController = {
       });
     }
   },
+
+  // ── POST /api/lesson_program/lessons/:lessonId/hint ──────────────────────
+
+  async getActivityHint(req: Request, res: Response): Promise<void> {
+    try {
+      const lessonId = Number(req.params.lessonId);
+      if (!Number.isInteger(lessonId) || lessonId <= 0) {
+        res.status(400).json({ success: false, message: 'lessonId không hợp lệ.' });
+        return;
+      }
+
+      const { activityNumber, activityType, instruction, questionText } = req.body || {};
+      const data = await LessonProgramService.getActivityHint(lessonId, {
+        activityNumber: activityNumber !== undefined ? Number(activityNumber) : undefined,
+        activityType: activityType ? String(activityType) : undefined,
+        instruction: instruction ? String(instruction) : undefined,
+        questionText: questionText ? String(questionText) : undefined,
+      });
+
+      res.status(200).json({ success: true, data });
+    } catch (error: any) {
+      if (error.message === 'LESSON_NOT_FOUND') {
+        res.status(404).json({ success: false, message: 'Bài học không tồn tại.' });
+        return;
+      }
+      console.error('[LessonProgram.getActivityHint]:', error);
+      res.status(500).json({ success: false, message: error.message });
+    }
+  },
 };

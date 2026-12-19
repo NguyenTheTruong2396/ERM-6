@@ -129,4 +129,23 @@ class LessonService {
         },
         timeoutSec: 35,
       );
+
+  /// 6. POST /api/lesson_program/lessons/:lessonId/hint
+  static Future<JsonMap> getActivityHint({
+    required int lessonId,
+    int? activityNumber,
+    String? activityType,
+    String? instruction,
+    String? questionText,
+  }) =>
+      _post(
+        '/lessons/$lessonId/hint',
+        {
+          if (activityNumber != null) 'activityNumber': activityNumber,
+          if (activityType != null && activityType.isNotEmpty) 'activityType': activityType,
+          if (instruction != null && instruction.isNotEmpty) 'instruction': instruction,
+          if (questionText != null && questionText.isNotEmpty) 'questionText': questionText,
+        },
+        timeoutSec: 12,
+      );
 }

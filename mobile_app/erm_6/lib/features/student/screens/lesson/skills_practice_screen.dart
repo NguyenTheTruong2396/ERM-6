@@ -3224,6 +3224,453 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
         .where((t) => t.isNotEmpty)
         .join(' ');
 
+  String _extractHintSampleText(Map<String, dynamic> act) {
+    final items = _extractActivityItems(act);
+    final parts = <String>[];
+    for (int i = 0; i < items.length && i < 2; i++) {
+      final item = items[i];
+      if (item is Map) {
+        final t = (item['statement'] ??
+                item['text'] ??
+                item['question'] ??
+                item['description'] ??
+                item['cues'] ??
+                '')
+            .toString()
+            .trim();
+        if (t.isNotEmpty) parts.add(t);
+      } else {
+        final t = item.toString().trim();
+        if (t.isNotEmpty) parts.add(t);
+      }
+    }
+    return parts.join(' | ');
+  }
+
+  Map<String, dynamic> _buildLocalFallbackHint(String instruction) {
+    final relatedGrammar = _grammarList.take(3).whereType<Map>().map((g) {
+      return {
+        'title': g['title']?.toString() ?? 'Ngữ pháp',
+        'formula': g['formula']?.toString() ?? '',
+        'signals': g['signals']?.toString(),
+      };
+    }).toList();
+
+    final relatedVocab = _vocabList.take(5).whereType<Map>().map((v) {
+      return {
+        'word': v['word']?.toString() ?? '',
+        'meaning': v['meaning']?.toString() ?? '',
+      };
+    }).toList();
+
+    final tip = relatedGrammar.isNotEmpty
+        ? 'Ôn lại công thức: ${relatedGrammar.map((g) => '${g['title']} (${g['formula']})').join(' • ')}'
+        : 'Đọc kỹ yêu cầu "${instruction.isNotEmpty ? instruction : widget.unitTitle}" và vận dụng từ vựng trọng tâm của bài.';
+
+    return {
+      'source': 'rule',
+      'knowledgeTip': tip,
+      'howToDoSteps': [
+        'Đọc kỹ yêu cầu đề bài và chú ý các từ khóa chính hoặc ví dụ mẫu.',
+        'Xác định loại từ cần điền/chọn hoặc thì ngữ pháp dựa vào dấu hiệu nhận biết.',
+        'Đối chiếu lại với phần Ngữ pháp và Từ vựng trong bài trước khi chốt đáp án.',
+      ],
+      'keywords': <String>[],
+      'relatedGrammar': relatedGrammar,
+      'relatedVocab': relatedVocab,
+    };
+  }
+
+  Future<void> _showActivityHintSheet({
+    required Map<String, dynamic> act,
+    required int? number,
+    required String type,
+    required String instruction,
+  }) async {
+    final sampleText = _extractHintSampleText(act);
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final future = LessonService.getActivityHint(
+          lessonId: widget.lessonId,
+          activityNumber: number,
+          activityType: type,
+          instruction: instruction,
+          questionText: sampleText,
+        );
+
+        return FutureBuilder<Map<String, dynamic>>(
+          future: future,
+          builder: (ctx, snap) {
+            final colors = AppThemeColors.of(ctx);
+            final isLoading = snap.connectionState == ConnectionState.waiting;
+            Map<String, dynamic>? hintData;
+            if (!isLoading) {
+              final res = snap.data;
+              if (res != null && res['success'] == true && res['data'] is Map<String, dynamic>) {
+                hintData = res['data'] as Map<String, dynamic>;
+              } else {
+                hintData = _buildLocalFallbackHint(instruction);
+              }
+            }
+
+            final isAi = hintData?['source'] == 'ai';
+            final knowledgeTip = hintData?['knowledgeTip']?.toString() ?? '';
+            final steps = hintData?['howToDoSteps'] is List
+                ? (hintData!['howToDoSteps'] as List).map((e) => e.toString()).toList()
+                : <String>[];
+            final keywords = hintData?['keywords'] is List
+                ? (hintData!['keywords'] as List).map((e) => e.toString()).toList()
+                : <String>[];
+            final relatedGrammar = hintData?['relatedGrammar'] is List
+                ? (hintData!['relatedGrammar'] as List).whereType<Map>().toList()
+                : <Map>[];
+            final relatedVocab = hintData?['relatedVocab'] is List
+                ? (hintData!['relatedVocab'] as List).whereType<Map>().toList()
+                : <Map>[];
+
+            return Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.82,
+              ),
+              decoration: BoxDecoration(
+                color: colors.card,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border(top: BorderSide(color: colors.border)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: colors.border,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 14, 10),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: const Icon(
+                              Icons.lightbulb_rounded,
+                              color: Color(0xFFD97706),
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  number != null ? 'Gợi ý làm Bài $number' : 'Gợi ý làm bài',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                                if (!isLoading)
+                                  Text(
+                                    isAi
+                                        ? 'Gợi ý thông minh (AI • Không lộ đáp án)'
+                                        : 'Gợi ý kiến thức & phương pháp làm bài',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(sheetCtx),
+                            icon: Icon(Icons.close_rounded, color: colors.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(height: 1, color: colors.border),
+                    Flexible(
+                      child: isLoading
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 42, horizontal: 20),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const CircularProgressIndicator(color: Color(0xFFD97706)),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    'Đang tổng hợp gợi ý kiến thức & cách làm...',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (knowledgeTip.isNotEmpty) ...[
+                                    Container(
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: colors.isDark
+                                            ? const Color(0xFF78350F).withValues(alpha: 0.25)
+                                            : const Color(0xFFFFFBEB),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: colors.isDark
+                                              ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
+                                              : const Color(0xFFFDE68A),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Kiến thức cần nhớ',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w900,
+                                              color: colors.isDark
+                                                  ? const Color(0xFFFCD34D)
+                                                  : const Color(0xFF92400E),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            knowledgeTip,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              height: 1.45,
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  if (steps.isNotEmpty) ...[
+                                    Text(
+                                      'Cách làm từng bước',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w900,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    for (int i = 0; i < steps.length; i++) ...[
+                                      Container(
+                                        margin: const EdgeInsets.only(bottom: 8),
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: colors.subCard,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(color: colors.border),
+                                        ),
+                                        child: Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Container(
+                                              width: 22,
+                                              height: 22,
+                                              decoration: BoxDecoration(
+                                                color: _primaryBlue,
+                                                borderRadius: BorderRadius.circular(7),
+                                              ),
+                                              child: Center(
+                                                child: Text(
+                                                  '${i + 1}',
+                                                  style: const TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w900,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                steps[i],
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  height: 1.4,
+                                                  color: colors.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                    const SizedBox(height: 6),
+                                  ],
+                                  if (keywords.isNotEmpty) ...[
+                                    Text(
+                                      'Từ khóa / Dấu hiệu nhận biết',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        for (final kw in keywords)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: _primaryBlue.withValues(alpha: 0.12),
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: _primaryBlue.withValues(alpha: 0.35),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              kw,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800,
+                                                color: colors.isDark
+                                                    ? const Color(0xFF93C5FD)
+                                                    : _primaryBlue,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  if (relatedGrammar.isNotEmpty) ...[
+                                    Text(
+                                      'Ngữ pháp liên quan',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    for (final g in relatedGrammar)
+                                      Container(
+                                        margin: const EdgeInsets.only(bottom: 8),
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: colors.subCard,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(color: colors.border),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              g['title']?.toString() ?? '',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w800,
+                                                color: colors.isDark
+                                                    ? const Color(0xFF93C5FD)
+                                                    : _primaryBlue,
+                                              ),
+                                            ),
+                                            if ((g['formula'] ?? '').toString().isNotEmpty) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                g['formula'].toString(),
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: colors.textPrimary,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                  ],
+                                  if (relatedVocab.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Từ vựng gợi nhớ',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        for (final v in relatedVocab)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: colors.subCard,
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(color: colors.border),
+                                            ),
+                                            child: Text(
+                                              '${v['word']}: ${v['meaning']}',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: colors.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
@@ -3261,6 +3708,46 @@ class _SkillsPracticeScreenState extends State<SkillsPracticeScreen> {
                     fontWeight: FontWeight.w800,
                     color: AppThemeColors.of(context).textPrimary,
                     height: 1.4,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => _showActivityHintSheet(
+                  act: act,
+                  number: number,
+                  type: type,
+                  instruction: instruction,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.lightbulb_outline_rounded,
+                        size: 15,
+                        color: Color(0xFFD97706),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Gợi ý',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppThemeColors.of(context).isDark
+                              ? const Color(0xFFFCD34D)
+                              : const Color(0xFFB45309),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
